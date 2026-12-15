@@ -20,6 +20,7 @@ import {
   memoryWarningThresholdMb,
   recommendedMemoryMb
 } from '../core/games/minecraft/install/jvmArgs'
+import { t } from '@shared/i18n'
 
 /** Puente IPC de las operaciones exclusivas de Minecraft. */
 export function registerMinecraftIpc(): void {
@@ -138,8 +139,8 @@ export function registerMinecraftIpc(): void {
   ipcMain.handle(MINECRAFT_IPC.pickImportFolder, async (e): Promise<string | null> => {
     const window = BrowserWindow.fromWebContents(e.sender)
     const options: OpenDialogOptions = {
-      title: 'Carpeta del servidor que quieres traer',
-      buttonLabel: 'Elegir esta carpeta',
+      title: t('core.mc.pickImport.title'),
+      buttonLabel: t('core.mc.pickImport.button'),
       properties: ['openDirectory']
     }
     const result = window
@@ -160,10 +161,10 @@ export function registerMinecraftIpc(): void {
       const folder = 'folder' in target ? target.folder : serverDir(target.instanceId)
       const window = BrowserWindow.fromWebContents(e.sender)
       const options: OpenDialogOptions = {
-        title: 'Archivo con el que arranca el servidor',
+        title: t('core.mc.pickStart.title'),
         defaultPath: folder,
-        buttonLabel: 'Arrancar con este',
-        filters: [{ name: 'Archivo de inicio (.bat, .cmd, .jar)', extensions: ['bat', 'cmd', 'jar'] }],
+        buttonLabel: t('core.mc.pickStart.button'),
+        filters: [{ name: t('core.mc.pickStart.filter'), extensions: ['bat', 'cmd', 'jar'] }],
         properties: ['openFile']
       }
       const result = window

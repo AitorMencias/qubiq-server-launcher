@@ -5,6 +5,7 @@ import { download } from '../../net/downloader'
 import { fetchJsonDirect } from '../../net/http'
 import { serverDir } from '../../paths'
 import { extractZip, filesIn, placeFiles, resetStaging, type Placement } from '../modFiles'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Mods de Valheim: BepInEx como cargador y Thunderstore como catálogo.
@@ -135,7 +136,7 @@ async function get<T>(path: string, timeoutMs = 30_000): Promise<T> {
     return await fetchJsonDirect<T>(`${SITE}${path}`, timeoutMs)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    throw new ThunderstoreError(`No se ha podido consultar Thunderstore: ${message}`)
+    throw new ThunderstoreError(t('core.vh.ts.unreachable', { message }))
   }
 }
 
@@ -180,9 +181,7 @@ export async function searchMods(text: string, limit = 20): Promise<ModCatalogIt
         forServer: !clientOnly,
         ...(clientOnly
           ? {
-              clientOnlyReason:
-                'Su autor lo ha marcado como mod de cliente: en el servidor no hace nada, se lo ' +
-                'instala cada jugador en su juego.'
+              clientOnlyReason: t('core.vh.ts.clientOnly')
             }
           : {})
       }
@@ -193,7 +192,7 @@ export async function searchMods(text: string, limit = 20): Promise<ModCatalogIt
 export function splitId(id: string): { namespace: string; name: string } {
   const corte = id.indexOf('-')
   if (corte <= 0) {
-    throw new ThunderstoreError(`«${id}» no tiene la forma «Autor-Mod» que usa Thunderstore.`)
+    throw new ThunderstoreError(t('core.vh.ts.badId', { id: quote(id) }))
   }
   return { namespace: id.slice(0, corte), name: id.slice(corte + 1) }
 }
@@ -371,19 +370,16 @@ export async function installPackage(
   const staging = await resetStaging(instanceId)
   try {
     const zip = join(staging, 'paquete.zip')
-    onProgress?.(`Descargando ${version.name} ${version.version_number}`)
+    onProgress?.(t('core.download.versioned', { name: version.name, version: version.version_number }))
     await download({ url: version.download_url, destination: zip })
 
-    onProgress?.(`Colocando ${version.name}`)
+    onProgress?.(t('core.mods.placing', { name: version.name }))
     const contenido = join(staging, 'contenido')
     await extractZip(zip, contenido)
 
     const dentro = await filesIn(contenido)
     if (!dentro.some((f) => f.toLowerCase() === 'manifest.json')) {
-      throw new ThunderstoreError(
-        `Lo que se ha descargado de «${modId}» no parece un paquete de Thunderstore: no trae su ` +
-          'manifest.json. No se ha tocado nada del servidor.'
-      )
+      throw new ThunderstoreError(t('core.vh.ts.notPackage', { mod: quote(modId) }))
     }
 
     // El README, el icono y el manifiesto del paquete no pintan nada dentro del
@@ -411,10 +407,10 @@ export async function installLoader(
   const staging = await resetStaging(instanceId)
   try {
     const zip = join(staging, 'bepinex.zip')
-    onProgress?.(`Descargando BepInEx ${version.version_number}`)
+    onProgress?.(t('core.download.versioned', { name: 'BepInEx', version: version.version_number }))
     await download({ url: version.download_url, destination: zip })
 
-    onProgress?.('Instalando BepInEx')
+    onProgress?.(t('core.install.named', { name: 'BepInEx' }))
     const contenido = join(staging, 'contenido')
     await extractZip(zip, contenido)
 
@@ -439,12 +435,7 @@ export async function installLoader(
 export function assertPathFits(instanceId: string): void {
   const largo = modsPathLength(serverDir(instanceId))
   if (largo <= MAX_PATH) return
-  throw new ThunderstoreError(
-    'La carpeta de este servidor está demasiado metida en el disco para poder llevar mods: ' +
-      `la ruta se va a ${largo} caracteres y Windows solo admite ${MAX_PATH}. BepInEx no llegaría ` +
-      'a cargar y el servidor arrancaría sin ningún mod. Mueve la carpeta de datos de la app a ' +
-      'un sitio más corto (Configuración de la app → Carpeta de datos) y vuelve a intentarlo.'
-  )
+  throw new ThunderstoreError(t('core.vh.ts.pathTooLong', { length: largo, max: MAX_PATH }))
 }
 
 /**
@@ -498,11 +489,7 @@ export async function readLoaderLog(
   if (preloader) {
     const crudo = await readFile(join(serverDir(instanceId), preloader), 'utf8').catch(() => '')
     if (/Could not run preloader/i.test(crudo)) {
-      leido.problems.unshift(
-        'BepInEx no ha llegado a arrancar, así que el servidor funcionó sin ningún mod. Casi ' +
-          'siempre es porque la carpeta del servidor está demasiado metida en el disco y las ' +
-          'rutas se pasan de los 260 caracteres que admite Windows.'
-      )
+      leido.problems.unshift(t('core.vh.ts.preloaderFailed'))
     }
   }
 

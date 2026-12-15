@@ -1,6 +1,7 @@
 import { Socket } from 'node:net'
 import { USER_AGENT } from '../../net/http'
 import type { ExternalCheckResult, PingResult } from '../types'
+import { t } from '@shared/i18n'
 
 /**
  * Consultas de estado propias de Minecraft (§10).
@@ -101,11 +102,11 @@ export function serverListPing(host: string, port: number, timeoutMs = 4000): Pr
 
     socket.setTimeout(timeoutMs)
 
-    socket.on('timeout', () => finish({ ok: false, error: 'El servidor no respondió a tiempo.' }))
+    socket.on('timeout', () => finish({ ok: false, error: t('core.mc.ping.timeout') }))
     socket.on('error', (err) => finish({ ok: false, error: err.message }))
     // Un servidor que corta sin responder (pasa justo al terminar de arrancar)
     // no dispara ni 'error' ni 'timeout': sin esto la promesa no se resolvía.
-    socket.on('close', () => finish({ ok: false, error: 'El servidor cerró la conexión sin responder.' }))
+    socket.on('close', () => finish({ ok: false, error: t('core.mc.ping.closed') }))
 
     socket.connect(port, host, () => {
       const handshake = packet(
@@ -133,13 +134,13 @@ export function serverListPing(host: string, port: number, timeoutMs = 4000): Pr
       const body = received.subarray(length.size, length.size + length.value)
       const packetId = readVarInt(body)
       if (!packetId || packetId.value !== 0x00) {
-        finish({ ok: false, error: 'Respuesta inesperada del servidor.' })
+        finish({ ok: false, error: t('core.mc.ping.unexpected') })
         return
       }
 
       const jsonLength = readVarInt(body, packetId.size)
       if (!jsonLength) {
-        finish({ ok: false, error: 'Respuesta incompleta del servidor.' })
+        finish({ ok: false, error: t('core.mc.ping.incomplete') })
         return
       }
 
@@ -157,7 +158,7 @@ export function serverListPing(host: string, port: number, timeoutMs = 4000): Pr
           latencyMs: Date.now() - started
         })
       } catch {
-        finish({ ok: false, error: 'El servidor devolvió una respuesta ilegible.' })
+        finish({ ok: false, error: t('core.mc.ping.unreadable') })
       }
     })
   })
@@ -195,7 +196,7 @@ export async function checkFromInternet(
     })
 
     if (!res.ok) {
-      return { reachable: false, error: `El servicio de comprobación respondió ${res.status}.` }
+      return { reachable: false, error: t('core.mc.check.status', { status: res.status }) }
     }
 
     const data = (await res.json()) as McStatusResponse
@@ -210,7 +211,7 @@ export async function checkFromInternet(
   } catch (err) {
     return {
       reachable: false,
-      error: err instanceof Error ? err.message : 'No se pudo contactar con el servicio.'
+      error: err instanceof Error ? err.message : t('core.mc.check.unreachable')
     }
   } finally {
     clearTimeout(timer)

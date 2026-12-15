@@ -31,6 +31,7 @@ import type {
 import type { InstallableVersion, PortProtocol, UpdateCheck } from '../shared/games'
 import type { JournalEntry } from '../shared/journal'
 import type { AboutInfo } from '../shared/about'
+import type { AppUpdate } from '../shared/appUpdate'
 import type {
   BootInfo,
   DataFolderInfo,
@@ -709,6 +710,16 @@ const api = {
     /** Abren con el programa de Windows para .txt la licencia y los avisos de terceros. */
     openLicense: (): Promise<void> => ipcRenderer.invoke(IPC.aboutOpenLicense),
     openNotices: (): Promise<void> => ipcRenderer.invoke(IPC.aboutOpenNotices)
+  },
+
+  appUpdate: {
+    /**
+     * La versión nueva que avisar, o null. Pregunta a GitHub como mucho una vez
+     * al día (y nunca si está desactivado); el resto, con lo ya sabido.
+     */
+    check: (): Promise<AppUpdate | null> => ipcRenderer.invoke(IPC.appUpdateCheck),
+    /** No volver a avisar de esta versión. */
+    dismiss: (version: string): Promise<void> => ipcRenderer.invoke(IPC.appUpdateDismiss, version)
   },
 
   dataFolder: {

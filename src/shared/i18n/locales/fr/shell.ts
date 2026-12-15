@@ -58,7 +58,7 @@ export const shell: Translation<typeof source> = {
   'settings.back': 'Retour',
   'settings.language.title': 'Langue',
   'settings.language.hint':
-    'Celle de toute l’interface. Les noms des jeux et les termes techniques (RCON, BepInEx…) ne sont pas traduits. Certains messages d’erreur et d’installation s’affichent encore en espagnol.',
+    'La langue de toute l’application, messages d’erreur et d’installation compris. Les noms des jeux et les termes techniques (RCON, BepInEx…) ne sont pas traduits, et ce que chaque serveur écrit dans sa console s’affiche tel quel.',
   'settings.language.auto': 'Automatique : celle de Windows ({name})',
   'settings.mode.title': 'Mode',
   'settings.mode.hint':
@@ -144,6 +144,16 @@ export const shell: Translation<typeof source> = {
     'L’application installe ces plugins maison, chacun avec son code source et sa licence :',
   'settings.about.missingFile':
     '{file} est introuvable à côté de l’application. S’il s’agit d’une installation, réinstallez-la ; en développement, « npm run build » le génère.',
+
+  'update.available': 'Version {version} disponible',
+  'update.hint':
+    'Elle ne s’installe pas toute seule : téléchargez-la depuis sa page quand vous voulez.',
+  'update.see': 'Voir les nouveautés',
+  'update.dismiss': 'Ne plus me prévenir pour cette version',
+  'settings.about.checkUpdates': 'Me prévenir quand une nouvelle version sort',
+  'settings.about.checkUpdatesHelp':
+    'Une fois par jour, à l’ouverture, l’application demande à GitHub quelle est la dernière version publiée. Elle ne télécharge ni n’installe rien : elle prévient seulement.',
+  'settings.about.updateAvailable': 'Une nouvelle version est disponible : {version}.',
 
   'relocation.movingTitle': 'Déplacement des données de QubiQ',
   'relocation.movingHint':

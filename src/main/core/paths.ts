@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
+import { t } from '@shared/i18n'
 
 /**
  * Disposición en disco (§5.1). Todo lo específico de Windows vive aquí,
@@ -86,7 +87,7 @@ const INSTANCE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
  */
 export function instanceDir(id: string): string {
   if (typeof id !== 'string' || !INSTANCE_ID.test(id)) {
-    throw new Error(`Identificador de servidor no válido: ${JSON.stringify(id).slice(0, 80)}`)
+    throw new Error(t('core.paths.badId', { id: JSON.stringify(id).slice(0, 80) }))
   }
   return join(instancesDir(), id)
 }
@@ -105,7 +106,7 @@ export function childPath(parent: string, name: string): string {
     name === '.' ||
     name === '..'
   ) {
-    throw new Error(`Nombre no válido: ${JSON.stringify(name).slice(0, 80)}`)
+    throw new Error(t('core.paths.badName', { name: JSON.stringify(name).slice(0, 80) }))
   }
   return join(parent, name)
 }

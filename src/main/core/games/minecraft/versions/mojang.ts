@@ -1,5 +1,6 @@
 import { fetchJson, fetchJsonDirect } from '../../../net/http'
 import type { VersionId, VersionChannel, JavaRequirement } from '@shared/games/minecraft/types'
+import { t } from '@shared/i18n'
 
 /**
  * Catálogo oficial de Mojang (§4.1). Es además la fuente de verdad para:
@@ -74,7 +75,7 @@ export async function getVersionMeta(versionId: string): Promise<VersionMeta> {
   const { manifest } = await loadManifest()
   const entry = manifest.versions.find((v) => v.id === versionId)
   if (!entry) {
-    throw new Error(`La versión ${versionId} no existe en el catálogo de Mojang.`)
+    throw new Error(t('core.mc.mojang.unknown', { version: versionId }))
   }
   // El metadato por versión es inmutable, así que se cachea con vigencia larga.
   const { data } = await fetchJson<VersionMeta>(entry.url, { ttlMs: 30 * 24 * 60 * 60 * 1000 })
@@ -119,10 +120,7 @@ export async function serverDownload(
   const meta = await getVersionMeta(versionId)
   const server = meta.downloads?.server
   if (!server) {
-    throw new Error(
-      `La versión ${versionId} no publica servidor descargable. ` +
-        `Las versiones muy antiguas no traen server.jar (§4.1).`
-    )
+    throw new Error(t('core.mc.mojang.noServer', { version: versionId }))
   }
   return { url: server.url, sha1: server.sha1, size: server.size }
 }

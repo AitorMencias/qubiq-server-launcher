@@ -1,6 +1,6 @@
 import type { PropertyDefinition } from '@shared/games/minecraft/types'
 import { KeyValueFile } from '../../../formats/keyValue'
-import { t, type MessageKey } from '@shared/i18n'
+import { quote, t, type MessageKey } from '@shared/i18n'
 
 /**
  * server.properties (§8): el editor clave=valor común, que preserva
@@ -143,12 +143,12 @@ export function initialProperties(
 
   for (const [key, value] of Object.entries(overrides)) {
     const def = PROPERTY_CATALOG.find((d) => d.key === key)
-    if (!def) throw new Error(`Ajuste desconocido al crear el servidor: ${key}`)
+    if (!def) throw new Error(t('core.mc.props.unknown', { key }))
     if (def.type === 'enum' && !def.options?.some((o) => o.value === value)) {
-      throw new Error(`Valor no válido para "${def.label}": ${value}`)
+      throw new Error(t('core.mc.props.invalid', { name: quote(def.label), value }))
     }
     if (def.type === 'boolean' && value !== 'true' && value !== 'false') {
-      throw new Error(`Valor no válido para "${def.label}": ${value}`)
+      throw new Error(t('core.mc.props.invalid', { name: quote(def.label), value }))
     }
     values[key] = value
   }

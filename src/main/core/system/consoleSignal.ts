@@ -1,4 +1,5 @@
 import { runPowerShell } from './powershell'
+import { t } from '@shared/i18n'
 
 /**
  * Parada "como si pulsaras Ctrl+C" en la ventana del servidor, para juegos que
@@ -47,12 +48,12 @@ exit [QubiqConsoleSignal]::Send(${pid})
  * que el servidor reaccione se comprueba esperando a que salga.
  */
 export async function sendCtrlBreak(pid: number): Promise<void> {
-  if (!Number.isInteger(pid) || pid <= 0) throw new Error(`PID no válido: ${pid}`)
+  if (!Number.isInteger(pid) || pid <= 0) throw new Error(t('core.signal.badPid', { pid: String(pid) }))
   const { exitCode, stderr } = await runPowerShell(SCRIPT(pid), 20_000)
   if (exitCode === 10) {
-    throw new Error('No se pudo conectar con la consola del servidor (¿ya se había cerrado?).')
+    throw new Error(t('core.signal.noConsole'))
   }
   if (exitCode !== 0) {
-    throw new Error(`No se pudo enviar la orden de cierre al servidor (código ${exitCode}). ${stderr.trim()}`)
+    throw new Error(t('core.signal.failed', { code: String(exitCode), detail: stderr.trim() }).trim())
   }
 }

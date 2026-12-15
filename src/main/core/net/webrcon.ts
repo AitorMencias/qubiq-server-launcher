@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 /**
  * WebRCON de Rust: consola remota por WebSocket, con el WebSocket nativo de
  * Node/Electron (sin dependencias).
@@ -44,10 +45,7 @@ export interface WebRconMessage {
 /** Error de «no ha contestado», distinto de «no se ha podido conectar». */
 export class WebRconSilenceError extends Error {
   constructor() {
-    super(
-      'El servidor no ha contestado a esa orden. Rust no avisa cuando no conoce una orden: ' +
-        'comprueba que está bien escrita.'
-    )
+    super(t('core.webrcon.silence'))
     this.name = 'WebRconSilenceError'
   }
 }
@@ -104,7 +102,7 @@ export function webRconCommand(options: WebRconOptions, command: string): Promis
     }
 
     const timer = setTimeout(
-      () => finish(opened ? new WebRconSilenceError() : new Error('El servidor no respondió por WebRCON a tiempo.')),
+      () => finish(opened ? new WebRconSilenceError() : new Error(t('core.webrcon.timeout'))),
       timeoutMs
     )
 
@@ -140,8 +138,8 @@ export function webRconCommand(options: WebRconOptions, command: string): Promis
       finish(
         new Error(
           opened
-            ? 'El servidor cerró la conexión WebRCON sin responder.'
-            : 'No se pudo conectar por WebRCON con el servidor: o no está arrancado, o la contraseña no es la suya.'
+            ? t('core.webrcon.closedSilent')
+            : t('core.webrcon.connectFailed')
         )
       )
     }

@@ -4,6 +4,7 @@ import { argfileLaunchPlan, findArgsFile, nothingInstalledError, runInstaller } 
 import { download } from '../../../net/downloader'
 import { cacheDir, ensureDir } from '../../../paths'
 import * as neoforgeCatalog from '../versions/neoforge'
+import { t } from '@shared/i18n'
 
 /**
  * NeoForge (§4.4). Mismo patrón que Forge: instalador con `--installServer` y
@@ -20,7 +21,7 @@ export const neoforgeInstaller: Installer = {
   distribution: 'neoforge',
 
   async install(ctx: InstallContext): Promise<InstallResult> {
-    ctx.onProgress('resolve', null, 'Buscando la última versión de NeoForge')
+    ctx.onProgress('resolve', null, t('core.mc.neoforge.finding'))
     const build = ctx.build
       ? neoforgeCatalog.buildFor(ctx.build, false)
       : await neoforgeCatalog.resolveBuild(ctx.minecraftVersion, ctx.allowExperimental ?? false)
@@ -29,17 +30,17 @@ export const neoforgeInstaller: Installer = {
     await ensureDir(cacheDir())
 
     const installerPath = join(cacheDir(), build.installerFileName)
-    ctx.onProgress('download', 0, 'Descargando el instalador de NeoForge')
+    ctx.onProgress('download', 0, t('core.mc.neoforge.downloading'))
     await download({
       url: build.installerUrl,
       destination: installerPath,
       signal: ctx.signal,
       onProgress: (received, total) => {
-        ctx.onProgress('download', total ? received / total : null, 'Descargando NeoForge')
+        ctx.onProgress('download', total ? received / total : null, t('core.download.named', { name: 'NeoForge' }))
       }
     })
 
-    ctx.onProgress('install', null, 'Instalando NeoForge (esto puede tardar unos minutos)')
+    ctx.onProgress('install', null, t('core.mc.neoforge.installing'))
     await runInstaller(ctx, installerPath, 'NeoForge')
 
     if (!(await findArgsFile(ctx.serverDir, LIBRARY_PATH, build.version))) {
@@ -54,9 +55,6 @@ export const neoforgeInstaller: Installer = {
     const argsFile = await findArgsFile(ctx.serverDir, LIBRARY_PATH, ctx.build ?? '')
     if (argsFile) return argfileLaunchPlan(ctx, argsFile)
 
-    throw new Error(
-      'No se encuentra cómo arrancar este servidor de NeoForge. ' +
-        'Puede que la instalación quedara a medias: prueba a reinstalar la instancia.'
-    )
+    throw new Error(t('core.mc.neoforge.noLaunch'))
   }
 }

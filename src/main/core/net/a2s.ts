@@ -1,4 +1,5 @@
 import { createSocket } from 'node:dgram'
+import { t } from '@shared/i18n'
 
 /**
  * Consulta de servidores de Steam (A2S), escrita a mano sobre UDP.
@@ -125,7 +126,7 @@ export function parseInfo(payload: Buffer): A2sInfo {
   const r = new Reader(payload)
   const header = r.byte()
   if (header !== RESPONSE_INFO) {
-    throw new Error(`Respuesta A2S_INFO inesperada (cabecera 0x${header.toString(16)}).`)
+    throw new Error(t('core.a2s.unexpected', { kind: 'A2S_INFO', header: `0x${header.toString(16)}` }))
   }
 
   const info: A2sInfo = {
@@ -172,7 +173,7 @@ export function parsePlayers(payload: Buffer): A2sPlayer[] {
   const r = new Reader(payload)
   const header = r.byte()
   if (header !== RESPONSE_PLAYER) {
-    throw new Error(`Respuesta A2S_PLAYER inesperada (cabecera 0x${header.toString(16)}).`)
+    throw new Error(t('core.a2s.unexpected', { kind: 'A2S_PLAYER', header: `0x${header.toString(16)}` }))
   }
   const count = r.byte()
   const players: A2sPlayer[] = []
@@ -198,7 +199,7 @@ export class SplitAssembler {
   push(datagram: Buffer): Buffer | null {
     const kind = datagram.readUInt32LE(0)
     if (kind === SIMPLE) return datagram.subarray(4)
-    if (kind !== SPLIT) throw new Error('Datagrama A2S con cabecera desconocida.')
+    if (kind !== SPLIT) throw new Error(t('core.a2s.badHeader'))
 
     // Formato Source: id (4), total (1), número (1), tamaño máximo (2).
     this.total = datagram.readUInt8(8)
@@ -246,7 +247,7 @@ function query(
     }
 
     const timer = setTimeout(
-      () => finish(new Error('El servidor no respondió a la consulta de Steam a tiempo.')),
+      () => finish(new Error(t('core.a2s.timeout'))),
       timeoutMs
     )
 
@@ -258,7 +259,7 @@ function query(
         const header = payload.readUInt8(0)
         if (header === RESPONSE_CHALLENGE) {
           // Un servidor que encadena retos sin fin no debe colgar la consulta.
-          if (++challenges > 3) throw new Error('El servidor repite el reto sin responder.')
+          if (++challenges > 3) throw new Error(t('core.a2s.challengeLoop'))
           socket.send(build(payload.subarray(1, 5)), port, host)
           return
         }

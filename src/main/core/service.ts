@@ -26,6 +26,8 @@ import {
   type UpdateCheck
 } from '@shared/games'
 import { intervalMinutes, MIN_BACKUP_MINUTES } from '@shared/backup'
+import { currentLocale, t } from '@shared/i18n'
+import { STOP_FIRST, type StopAction } from './stopActions'
 import { ServerSupervisor, type RunOptions } from './runtime/supervisor'
 import {
   guardianProblem,
@@ -207,7 +209,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
 
   private async requireManifest(id: string): Promise<InstanceManifest> {
     const manifest = await instances.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
     return manifest
   }
 
@@ -245,7 +247,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
    */
   async install(id: string, options: { skipBackup?: boolean } = {}): Promise<void> {
     const manifest = await this.requireManifest(id)
-    if (this.installing.has(id)) throw new Error('Ya hay una instalación en curso.')
+    if (this.installing.has(id)) throw new Error(t('core.install.inProgress'))
     const game = gameOf(manifest)
 
     this.installing.add(id)
@@ -269,13 +271,13 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
         await instances.updateInstance(id, { data: changes }, game)
       }
 
-      progress('done', 1, 'Servidor listo')
+      progress('done', 1, t('core.install.done'))
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      await this.appendLauncherLog(id, `ERROR de instalación: ${message}`)
+      await this.appendLauncherLog(id, t('core.install.logError', { message }))
       this.emit('diagnosis', id, {
         code: 'install-failed',
-        title: 'No se pudo preparar el servidor',
+        title: t('core.install.failedTitle'),
         detail: message
       })
       throw err
@@ -294,7 +296,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
 
   /** Actualiza el servidor instalado. Solo parado: se sustituyen sus ficheros. */
   async updateServer(id: string): Promise<void> {
-    this.assertStopped(id, 'actualizarlo')
+    this.assertStopped(id, 'update')
     await this.install(id)
   }
 
@@ -314,11 +316,11 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
    * hace `install`, que ya guarda una antes de tocar nada (§12).
    */
   async changeVersion(id: string, versionId: string): Promise<void> {
-    this.assertStopped(id, 'cambiarle la versión')
+    this.assertStopped(id, 'changeVersion')
     const manifest = await this.requireManifest(id)
     const game = gameOf(manifest)
     if (!game.prepareVersionChange) {
-      throw new Error(`Los servidores de ${gameInfo(manifest.game).name} no cambian de versión.`)
+      throw new Error(t('core.version.notSupported', { game: gameInfo(manifest.game).name }))
     }
 
     // Se valida ANTES de escribir el manifiesto: si la versión no existe, el
@@ -379,11 +381,11 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
       (agreement) => !manifest.agreements.includes(agreement.id)
     )
     if (missing) {
-      throw new Error(`Hay que aceptar ${missing.label} antes de arrancar el servidor.`)
+      throw new Error(t('core.start.agreement', { agreement: missing.label }))
     }
 
     const existing = this.supervisors.get(id)
-    if (existing?.isRunning || this.launching.has(id)) throw new Error('Este servidor ya está arrancado.')
+    if (existing?.isRunning || this.launching.has(id)) throw new Error(t('core.start.alreadyRunning'))
 
     this.launching.add(id)
     try {
@@ -409,8 +411,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
       } else {
         await this.appendLauncherLog(
           id,
-          `Se arranca sin guardián (${guardianProblem() ?? 'no se pudo lanzar'}): si QubiQ se cierra de golpe, ` +
-            'no se podrá recuperar este servidor.'
+          t('core.guardian.unguarded', { reason: guardianProblem() ?? t('core.guardian.couldNotLaunch') })
         )
         supervisor.start({ ...spec, ...options })
       }
@@ -453,7 +454,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
         this.reattach(manifest).catch((err: unknown) =>
           this.appendLauncherLog(
             manifest.id,
-            `No se pudo recuperar el servidor: ${err instanceof Error ? err.message : String(err)}`
+            t('core.guardian.recoverFailed', { message: err instanceof Error ? err.message : String(err) })
           )
         )
       )
@@ -467,24 +468,28 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
     const game = gameOf(manifest)
 
     if (found.kind === 'exited') {
-      const when = new Date(found.ts).toLocaleString()
+      const when = new Date(found.ts).toLocaleString(currentLocale())
       if (found.code === 0) {
         appendJournal(id, { ts: found.ts, kind: 'stop' })
-        this.systemLog(id, `El servidor se cerró mientras QubiQ estaba cerrado (${when}).`)
+        this.systemLog(id, t('core.guardian.exitedClean', { when }))
       } else {
         appendJournal(id, { ts: found.ts, kind: 'crash', code: found.code })
         const diagnosis = game.diagnoseExit(found.code, found.lines)
         this.systemLog(
           id,
-          `El servidor se cerró solo mientras QubiQ estaba cerrado (${when}, código ${found.code}). ` +
-            `${diagnosis.title}. ${diagnosis.detail}`
+          t('core.guardian.exitedCrash', {
+            when,
+            code: found.code,
+            title: diagnosis.title,
+            detail: diagnosis.detail
+          })
         )
       }
       return
     }
 
     if (found.kind === 'lost') {
-      this.systemLog(id, `No se ha podido recuperar el servidor: ${found.reason}.`)
+      this.systemLog(id, t('core.guardian.lost', { reason: found.reason }))
       return
     }
 
@@ -502,7 +507,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
     const minutes = Math.max(0, Math.round((Date.now() - process.startedAt) / 60_000))
     this.systemLog(
       id,
-      `QubiQ ha recuperado el control del servidor, que seguía en marcha (arrancado hace ${minutes} min).`
+      t('core.guardian.recovered', { minutes })
     )
   }
 
@@ -553,7 +558,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
    * ficheros ni puertos que el anterior aún no ha soltado.
    */
   async restart(id: string, origin: Origin = {}): Promise<void> {
-    if (this.installing.has(id)) throw new Error('Hay una instalación en curso.')
+    if (this.installing.has(id)) throw new Error(t('core.install.inProgress'))
     await this.stop(id, origin)
     await this.start(id, origin)
   }
@@ -588,7 +593,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
     } = {}
   ): Promise<void> {
     const supervisor = this.supervisors.get(id)
-    if (!supervisor?.isRunning) throw new Error('El servidor no está arrancado.')
+    if (!supervisor?.isRunning) throw new Error(t('core.server.notRunning'))
 
     const manifest = await this.readManifest(id)
     const adapter = manifest ? gameOf(manifest) : null
@@ -705,10 +710,10 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
   }
 
   /** Lanza un error legible si el servidor está en marcha. */
-  assertStopped(id: string, action: string): void {
+  assertStopped(id: string, action: StopAction): void {
     const supervisor = this.supervisors.get(id)
     if (supervisor?.isRunning) {
-      throw new Error(`Hay que parar el servidor para ${action}.`)
+      throw new Error(t(STOP_FIRST[action]))
     }
   }
 
@@ -739,13 +744,13 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
       const message = err instanceof Error ? err.message : String(err)
       await this.appendLauncherLog(
         id,
-        `No se pudo borrar ${RESTART_REQUEST_FILE}, no se reinicia para evitar un bucle: ${message}`
+        t('core.restart.cannotDelete', { file: RESTART_REQUEST_FILE, message })
       )
       return
     }
 
     if (requested) {
-      this.systemLog(id, 'Petición de reinicio descartada: el servidor se ha parado a mano.')
+      this.systemLog(id, t('core.restart.manualStop'))
       return
     }
 
@@ -755,31 +760,29 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
     if (!decision.allowed) {
       this.emit('diagnosis', id, {
         code: 'restart-loop',
-        title: 'El servidor ha pedido reiniciarse demasiadas veces',
-        detail:
-          'Se ha reiniciado 5 veces en 10 minutos a petición de un plugin. ' +
-          'No se vuelve a arrancar solo para no entrar en bucle. Revisa el registro.'
+        title: t('core.restart.loopTitle'),
+        detail: t('core.restart.loopDetail')
       })
       return
     }
 
     const run = parseRunNumber(raw)
-    const parts = ['Un plugin ha pedido reiniciar el servidor']
-    if (run !== null) parts.push(`(run #${run} terminada)`)
+    const parts = [t('core.restart.requested')]
+    if (run !== null) parts.push(t('core.restart.runDone', { run }))
     // Que exista el fichero demuestra que el plugin ya hizo su trabajo, así que
     // se reinicia aunque el código de salida no sea 0; pero se deja constancia.
-    if (code !== 0) parts.push(`tras salir con código ${code}`)
-    this.systemLog(id, `${parts.join(' ')}. Arrancando de nuevo en 3 s…`)
+    if (code !== 0) parts.push(t('core.restart.exitCode', { code: String(code) }))
+    this.systemLog(id, parts.join(' '))
 
     const timer = setTimeout(() => {
       this.pendingRestarts.delete(id)
       if (this.supervisors.get(id)?.isRunning) return
 
       void this.start(id).catch(async (err: Error) => {
-        await this.appendLauncherLog(id, `No se pudo reiniciar: ${err.message}`)
+        await this.appendLauncherLog(id, t('core.restart.failedLog', { message: err.message }))
         this.emit('diagnosis', id, {
           code: 'restart-failed',
-          title: 'No se pudo volver a arrancar el servidor',
+          title: t('core.restart.failedTitle'),
           detail: err.message
         })
       })
@@ -895,18 +898,15 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
 
     if (running && supervisor) {
       if (!game.holdSaves) {
-        throw new Error('Este juego no permite copias con el servidor en marcha. Páralo primero.')
+        throw new Error(t('core.backup.notWhileRunning'))
       }
-      progress('Pidiendo al servidor que guarde la partida')
+      progress(t('core.backup.askingSave'))
       const flushed = await game.holdSaves(manifest, supervisor)
       if (!flushed) {
         // Se reanuda el guardado automático antes de rendirse: dejarlo apagado
         // sería mucho peor que no tener la copia.
         game.resumeSaves?.(manifest, supervisor)
-        throw new Error(
-          'El servidor no confirmó que había guardado la partida. ' +
-            'No se hace la copia para no guardar datos a medias.'
-        )
+        throw new Error(t('core.backup.notConfirmed'))
       }
     }
 
@@ -932,7 +932,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
 
     const supervisor = this.supervisors.get(id)
     if (supervisor?.isRunning) {
-      throw new Error('Hay que parar el servidor antes de restaurar una copia.')
+      throw new Error(t('core.backup.stopToRestore'))
     }
 
     await backups.restoreBackup(manifest, fileName, {
@@ -982,14 +982,14 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
       // Con intervalos cortos y mundos grandes, una copia puede durar más que
       // el intervalo (o esperar al guardado del juego): no se amontonan.
       if (inFlight) {
-        void this.appendLauncherLog(id, 'Copia programada omitida: la anterior aún no ha terminado.')
+        void this.appendLauncherLog(id, t('core.backup.scheduledSkipped'))
         return
       }
       inFlight = true
       void this.createBackup(id, 'Copia programada', true)
         .then(() => this.applyRetention(id))
         .catch((err: Error) => {
-          void this.appendLauncherLog(id, `Copia programada fallida: ${err.message}`)
+          void this.appendLauncherLog(id, t('core.backup.scheduledFailed', { message: err.message }))
         })
         .finally(() => {
           inFlight = false
@@ -1095,10 +1095,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
         reachable: false,
         address: '',
         checkedAt,
-        error:
-          `${gameInfo(manifest.game).name} no aparece en ninguna lista pública, así que no hay ` +
-          'ningún servicio al que preguntar si se llega desde fuera. La única prueba de verdad es ' +
-          'que alguien de otra red añada tu dirección en su juego.'
+        error: t('core.external.noList', { game: gameInfo(manifest.game).name })
       }
     }
 
@@ -1108,7 +1105,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
         reachable: false,
         address: '',
         checkedAt,
-        error: 'El servidor tiene que estar arrancado para poder comprobarlo.'
+        error: t('core.external.notRunning')
       }
     }
 
@@ -1121,7 +1118,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
           reachable: false,
           address: '',
           checkedAt,
-          error: 'Falta la dirección que te ha dado playit.gg.'
+          error: t('core.external.noTunnel')
         }
       }
 
@@ -1136,7 +1133,7 @@ class LauncherService extends EventEmitter implements GameHost, RustHost {
         reachable: false,
         address: '',
         checkedAt,
-        error: 'No se pudo averiguar tu IP pública. ¿Tienes conexión a internet?'
+        error: t('core.external.noPublicIp')
       }
     }
 

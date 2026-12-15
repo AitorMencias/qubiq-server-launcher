@@ -2957,10 +2957,26 @@ traducirlos, el núcleo tiene que devolver códigos con datos en vez de frases, 
 3. Métricas en vivo: TPS y memoria del proceso, para ver si el servidor va justo.
 4. Plantillas de creación ("Survival con amigos", "Creativo", "Modded") sobre el asistente actual.
 5. UPnP, si aparece un router donde se pueda probar (§19.5).
-6. Segunda entrega de los idiomas: los mensajes del núcleo, con códigos en vez de frases (§19.29).
+6. ~~Segunda entrega de los idiomas: los mensajes del núcleo~~: hecho en la 1.1.0, ver §19.38.
 
-**Aparcado hasta que haya que publicar:** firma de código (§13.3), CI de compilación,
-actualizaciones automáticas y las tareas de marca de §18.2. El instalador ya está hecho (§19.7).
+**Para la 1.1.0 (ya publicada la 1.0.0, decidido el 2026-10-05). Hecho, ver §19.38:**
+
+- **Aviso de versión nueva** (no actualización automática). Al abrir la app, como mucho una vez al
+  día, se pregunta a `api.github.com/repos/AitorMencias/qubiq-server-launcher/releases/latest`; si
+  la etiqueta es más nueva que la versión instalada (comparando versiones semánticas, sin contar
+  borradores ni prereleases), sale un aviso con la versión y un botón que abre la página de la
+  release en el navegador. La app no descarga ni instala nada: el usuario decide cuándo.
+  - Se puede desactivar en *Configuración de la app*. Sin red, o si GitHub falla, no dice nada.
+  - Textos en los diez idiomas. Va en el **proceso principal** (la ventana no puede hablar con
+    fuera: CSP y `security.ts`), con la fecha de la última consulta en los ajustes.
+  - Es una conexión nueva a un servicio de fuera: **actualizar PRIVACIDAD.md** («Lo que no hace»
+    dice ahora que no comprueba versiones nuevas) y su README.
+  - Se descartó `electron-updater`: sin firma de código, la única garantía sería el HTTPS y el
+    hash de la propia release, y una release mala se instalaría sola en todos los equipos.
+- Los mensajes del núcleo en los diez idiomas (punto 6 de arriba; anunciado en el CHANGELOG).
+
+**Aparcado:** firma de código (§13.3), CI de compilación y las tareas de marca de §18.2. El
+instalador ya está hecho (§19.7).
 
 ---
 
@@ -3647,3 +3663,147 @@ afecta, pero el arreglo es el mismo para todos.
 - Repetir `e2e:rust` cuando salga Oxide, para plugins, borrado y restauración.
 - Los cuatro reintentos de `runWithRetries` por el «state 0x6» se gastan antes del arreglo (unos
   30 s). Se podría mirar el `content_log` antes de reintentar.
+
+---
+
+### 19.38 La 1.1.0: aviso de versión nueva y el núcleo en diez idiomas
+
+Primera versión de funciones después de la 1.0.0. Las dos cosas que trae se decidieron el
+2026-10-05 (§19.30). Se instala encima de la 1.0.0 y no hay que migrar nada: los ajustes ganan dos
+campos (`checkUpdates` y `updateCheck`), que una 1.0.0 ignora si se vuelve a ella.
+
+#### Aviso de versión nueva
+
+**Solo avisa.** Al abrir la app, la interfaz pide `appUpdate.check()`. El proceso principal
+(`core/appUpdate.ts`) pregunta a `releases/latest` del repositorio de `shared/about.ts` si en las
+últimas 24 h no lo ha hecho. Si la etiqueta es una versión semántica más nueva que
+`app.getVersion()`, la barra lateral enseña un aviso con un enlace a la página de la release. No se
+descarga ni se instala nada. El porqué está en §19.30: sin firma de código, una actualización
+automática instalaría una release mala en todos los equipos.
+
+- **Lo que se guarda:** `updateCheck` en `settings.json`: cuándo contestó GitHub, la última
+  release y la versión cuyo aviso cerró el usuario. Ese campo lo escribe solo el núcleo: si llega
+  por el IPC de ajustes desde la interfaz, se descarta. `checkUpdates: false` (casilla en
+  *Configuración de la app → Acerca de*) hace que no se pregunte a nadie.
+- **Lo que no se cree de la respuesta:** la página que se abre se monta con el repositorio del
+  proyecto y la etiqueta, nunca con el `html_url` que mande GitHub. Al enseñar el aviso se vuelve a
+  comprobar que la URL guardada es de ese repositorio, porque `settings.json` se puede tocar a mano.
+  Los borradores, las prereleases y las etiquetas que no son `X.Y.Z` (con o sin «v») no cuentan.
+- **Cuando algo falla, no dice nada:** sin red, o si GitHub da error, no se apunta la consulta y se
+  vuelve a preguntar la próxima vez. Un 404 (repositorio sin releases) sí es una respuesta: no se
+  avisa y no se repite en el día. Una fecha de consulta en el futuro, por haber movido el reloj, no
+  deja sin preguntar para siempre.
+- **Cerrar el aviso** vale para esa versión: la siguiente vuelve a avisar.
+- Es una conexión nueva a un servicio de fuera, así que se han actualizado PRIVACIDAD.md («Aviso de
+  versión nueva» y «Lo que no hace») y los dos README. A GitHub solo le llega la petición: ni la
+  versión instalada ni ningún identificador.
+- En desarrollo, la versión instalada es la de `package.json` (ahora 1.0.0). Por eso, con la 1.0.0
+  publicada, `npm run dev` no avisa de nada.
+
+#### Los mensajes del núcleo, en el idioma de la app
+
+Es la segunda entrega que quedó pendiente en §19.29. El proceso principal sigue el idioma de la app
+(`applyLanguage` en `main/index.ts`, también al cambiarlo en Configuración) y dice en él errores,
+progreso de descargas y de SteamCMD, diagnósticos de cierres y lo que la app escribe en la consola
+de cada servidor. Son unas 700 claves con el prefijo `core.`, en `locales/<idioma>/core.ts` (lo común)
+y en uno más por juego (`coreMinecraft`, `coreRust`…), en los diez idiomas. Entre interfaz y núcleo
+son 3249 claves.
+
+Lo que salió al hacerlo, y que ahora son reglas (en docs/DESARROLLO.md, «Idiomas»):
+- **Nunca `t()` al cargar un módulo.** Una constante con texto se queda en el idioma del arranque.
+  Las tablas guardan la clave y se traduce al usarlas (`ERROR_MESSAGES` de Satisfactory,
+  `PHASE_LABELS` de SteamCMD), o se usa un getter (`savedText` de Zomboid y Rust).
+- **Una frase entera por clave.** «Hay que parar el servidor para {acción}» no se puede traducir,
+  porque el orden de las palabras cambia de un idioma a otro. `assertStopped` recibe ahora una acción
+  de la lista cerrada de `core/stopActions.ts` (`STOP_FIRST`), y Satisfactory (`RUN_FIRST`) y
+  Zomboid (`ORDER_NOT_UNDERSTOOD`) hacen lo mismo. «El mundo / la partida / el mapa» cambian de
+  género y de artículo, así que se elige la frase completa según el `SaveKind` del juego. Los
+  nombres entre comillas van con `quote()`, porque cada idioma usa las suyas.
+- **La copia en caliente ya no espera un texto.** Valheim esperaba «Mundo guardado.», pero ese texto
+  sale ahora en el idioma de la app. El `parseLine` de cada juego marca con `saved` la línea que
+  confirma el guardado, y el supervisor espera esa marca (`waitForSave`).
+- **Lo que no se traduce, a propósito:** el motivo guardado dentro de cada copia (es un dato; la
+  interfaz lo traduce al enseñarlo con `backupReasonLabel`), lo que la app escribe dentro de los
+  ficheros de un servidor (comentarios de `server.cfg`, `config.ini`…), los marcadores que tapan IP
+  y contraseñas, y los códigos como `port-in-use`.
+- **El smoke vigila que no vuelva:** falla si en `src/main` queda un literal con tildes fuera de
+  `t()` y de su lista de permitidos (128 ficheros revisados). **Pero una frase sin tildes se le
+  escapa.** Al pasar las pruebas de la 1.1.0, la e2e de Zomboid sacó la primera. Un barrido de
+  `src/main` buscando palabras españolas encontró cuatro que se enseñan al usuario: «Mod cargado»
+  (Zomboid y Satisfactory), «Mod encontrado» (Enshrouded) y «autor desconocido» (buscador de
+  plugins de Rust). Ahora van con `t()`, y el smoke comprueba las tres líneas de mods en inglés. El
+  resto de lo que salió en el barrido es español a propósito: motivos de copia, comentarios dentro
+  de ficheros del servidor, errores de programación de `paths.ts`, y el tipo de servidor de A2S y
+  el detalle `sin certificado`, que no se enseñan.
+
+Limitaciones conocidas (también en el CHANGELOG): ningún hablante nativo ha revisado las
+traducciones; lo que ya está en la consola no cambia al cambiar de idioma; por control remoto, los
+errores llegan en el idioma del equipo anfitrión, no en el del dispositivo; y lo que escribe cada
+servidor en su consola sale como lo escribe el juego.
+
+#### Zomboid cambió el formato de su registro (build 27379959)
+
+No es de la 1.1.0, pero salió al pasar sus pruebas. Cada línea del servidor de Zomboid lleva
+delante un contador, y `parseLine` lo quita con `PREFIX`. Hasta la build 25485538 ese contador
+salía con puntos (`st:6.518.486>`). Con la **27379959** sale con comas (`st:38,917,878>`), en el
+mismo equipo y con el mismo arranque. El patrón solo aceptaba puntos, así que no quitaba nada, y a
+un usuario con el juego actualizado le pasaba esto:
+- la consola enseñaba el prefijo entero,
+- WARN y ERROR dejaban de distinguirse,
+- lo que se reconoce desde el principio del mensaje no casaba: el mod cargado (`^loading`) se
+  escondía como ruido, y lo escondido no llega a `launcher.log`.
+
+Así se encontró:
+1. La e2e falló en «y el servidor dice que lo carga».
+2. El registro de la app no tenía ninguna línea del mod.
+3. El `server-console.txt` del juego (en la carpeta aislada, `datos/Zomboid/`) sí la tenía, con
+   comas.
+
+Ahora `PREFIX` acepta como separador de miles punto, coma, apóstrofo y los dos espacios finos. El
+smoke lleva las dos líneas reales con comas: la del mod y un WARN. La e2e de Zomboid mira ahora
+el registro entero, no solo los últimos 40 000 caracteres. Si vuelve a fallar, enseña lo que
+escribió el juego.
+
+#### Cómo se ha comprobado (2026-12-15)
+- `npm run typecheck` sin errores.
+- Smoke: **1532 correctas, 0 fallidas**. Las nuevas son estas:
+  - Aviso de versión: comparar versiones, la «v» de la etiqueta, prereleases y borradores, respuesta
+    rota, una consulta al día, cerrar el aviso y que vuelva con la siguiente, sin red, 404, reloj en
+    el futuro, desactivado y URL que no es del repositorio. Además, contrato contra la API real de
+    GitHub, que contestó 1.0.0.
+  - Núcleo en otros idiomas: el mismo error en inglés, japonés y otra vez español; un manifiesto más
+    nuevo, un diagnóstico de Minecraft y un fallo de SteamCMD en inglés; la línea de guardado de
+    Zomboid en inglés.
+  - Las líneas de mods de Zomboid, Satisfactory y Enshrouded en inglés.
+  - El contador de Zomboid con comas.
+  - Ninguna frase en español a pelo en `src/main`.
+  - Los diez idiomas con las mismas claves (3249 con las cuatro nuevas), las mismas variables y sus
+    plurales.
+- `npm run e2e -- paper`: todo correcto (115 comprobaciones). Minecraft no empeora.
+- `npm run e2e:restart`: todo correcto (16).
+- `npm run e2e:steam`: todo correcto (24): SteamCMD, arranque, puerto UDP, parada con Ctrl+Break y
+  guardado del mundo.
+- `npm run e2e:valheim`: todo correcto (53), con la copia en caliente esperando la marca `saved`.
+- `npm run e2e:satisfactory`: todo correcto (45), con el mod cargado leído de SML.
+- `npm run e2e:zomboid`: todo correcto (78) **después del arreglo del contador**. Antes fallaba en
+  «y el servidor dice que lo carga». La copia del juego volvió a `e2e-zomboid-juego`.
+- Recorrido de interfaz (qubiq-dev):
+  - `aviso-version.mjs` en los diez idiomas. Ningún texto se sale de su caja, no hay scroll
+    horizontal ni errores. Desactivar quita el aviso; reactivar lo devuelve; cerrar apunta
+    `dismissed: 1.1.0`.
+  - `drive.mjs` y `modos.mjs`: sin errores.
+  - Comparación píxel a píxel con las capturas anteriores: las de `modos.mjs` salen idénticas o con
+    unos cientos de píxeles de suavizado. Las de `drive.mjs` cambian en la barra lateral porque su
+    referencia es de antes de Enshrouded, Rust y «Conectar con otro QubiQ»; el panel es igual.
+  - Los recorridos que no simulan versión preguntan a GitHub de verdad. Con el arnés, la versión es
+    la de Electron (44.x), así que no sale ningún aviso y las capturas no cambian. Se dejan los
+    ajustes de prueba como estaban.
+
+#### Pendiente
+- Ver el aviso de verdad contra GitHub: solo se puede cuando haya una release más nueva que la
+  instalada, es decir, con la 1.1.0 publicada y una 1.0.0 instalada.
+- `e2e:enshrouded` y `e2e:rust` no se han repetido (publican el servidor: hay que preguntar
+  antes). Enshrouded tiene una frase nueva con `t()` («Mod encontrado»), comprobada en el smoke con
+  la grabación real.
+- Revisión de las traducciones por hablantes nativos.
+- Rehacer la referencia de `drive.mjs` para que la comparación píxel a píxel vuelva a ser útil.

@@ -7,6 +7,7 @@ import {
   resolveChanges,
   type EditableDocument
 } from './common'
+import { t } from '@shared/i18n'
 
 /**
  * YAML de plugins (Bukkit, Spigot, Paper), editado por líneas.
@@ -138,7 +139,7 @@ export function parseYaml(content: string): EditableDocument {
         })
         continue
       }
-      records.push(readOnly(base, 'text', '', 'está vacío y no se sabe qué tipo de valor espera', i))
+      records.push(readOnly(base, 'text', '', t('core.config.ro.emptyValue'), i))
       continue
     }
 
@@ -146,7 +147,7 @@ export function parseYaml(content: string): EditableDocument {
 
     if (first === '|' || first === '>') {
       const to = skipDeeper(lines, i + 1, indent)
-      records.push(readOnly(base, 'text', blockText(lines, i + 1, to), 'es un texto de varias líneas', i))
+      records.push(readOnly(base, 'text', blockText(lines, i + 1, to), t('core.config.ro.multiline'), i))
       i = to
       continue
     }
@@ -164,7 +165,7 @@ export function parseYaml(content: string): EditableDocument {
         })
       } else {
         const to = skipDeeper(lines, i + 1, indent)
-        records.push(readOnly(base, 'text', value, 'es una lista con elementos compuestos', i))
+        records.push(readOnly(base, 'text', value, t('core.config.ro.compoundList'), i))
         i = to
       }
       continue
@@ -172,14 +173,14 @@ export function parseYaml(content: string): EditableDocument {
 
     if (first === '{') {
       const to = skipDeeper(lines, i + 1, indent)
-      records.push(readOnly(base, 'text', value, 'es un grupo de valores escrito en una línea', i))
+      records.push(readOnly(base, 'text', value, t('core.config.ro.inlineGroup'), i))
       i = to
       continue
     }
 
     if (first === '&' || first === '*' || first === '!') {
       const to = skipDeeper(lines, i + 1, indent)
-      records.push(readOnly(base, 'text', value, 'usa anclas o etiquetas de YAML', i))
+      records.push(readOnly(base, 'text', value, t('core.config.ro.yamlAnchors'), i))
       i = to
       continue
     }
@@ -190,7 +191,7 @@ export function parseYaml(content: string): EditableDocument {
     if (!closed || continued > i) {
       // Texto partido en varias líneas: se enseña, pero reescribirlo por
       // líneas es fácil de hacer mal.
-      records.push(readOnly(base, 'text', unquote(value), 'es un texto de varias líneas', i))
+      records.push(readOnly(base, 'text', unquote(value), t('core.config.ro.multiline'), i))
       i = continued
       continue
     }
@@ -374,20 +375,20 @@ function readBlockList(
 
   for (let i = from; i < lines.length; i++) {
     const raw = lines[i]!
-    const t = raw.trim()
-    if (t === '') continue
+    const line = raw.trim()
+    if (line === '') continue
     const indent = raw.length - raw.trimStart().length
-    if (t.startsWith('#')) {
+    if (line.startsWith('#')) {
       if (indent < itemIndent) break
       sawComment = true
       continue
     }
     if (indent < itemIndent) break
-    if (indent === itemIndent && !(t.startsWith('- ') || t === '-')) break
+    if (indent === itemIndent && !(line.startsWith('- ') || line === '-')) break
 
     if (indent > itemIndent) {
       simple = false
-      reason = 'sus elementos tienen varias partes'
+      reason = t('core.config.ro.nestedItems')
       to = i
       continue
     }
@@ -396,14 +397,14 @@ function readBlockList(
     // son ya de la opción siguiente.
     if (sawComment) {
       simple = false
-      reason = 'tiene comentarios entre sus elementos'
+      reason = t('core.config.ro.commentedList')
     }
 
-    const item = t === '-' ? '' : t.slice(2).trim()
+    const item = line === '-' ? '' : line.slice(2).trim()
     const { value } = splitComment(item, 0)
     if (value === '' || /^[[{&*!|>]/.test(value) || parseKey(value)) {
       simple = false
-      reason = 'sus elementos tienen varias partes'
+      reason = t('core.config.ro.nestedItems')
     }
     if (items.length === 0) quote = value.startsWith('"') ? '"' : value.startsWith("'") ? "'" : null
     items.push(unquote(value))

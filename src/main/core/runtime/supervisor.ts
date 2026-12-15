@@ -4,6 +4,7 @@ import type { LiveStatus, ParsedEvent, StopStrategy, SupervisorHandle } from '..
 import { DEFAULT_STOP_GRACE_MS, requestStop } from './stop'
 import { EchoFilter } from './echoes'
 import { DirectProcess, type ServerProcess } from './process'
+import { t } from '@shared/i18n'
 
 /**
  * Supervisión del proceso de un servidor, de cualquier juego (§7).
@@ -160,7 +161,7 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
   /** Lanza el proceso directamente, como hijo de la app. */
   start(options: StartOptions): void {
     if (this.child) {
-      throw new Error('Este servidor ya está arrancado.')
+      throw new Error(t('core.start.alreadyRunning'))
     }
     this.attach(new DirectProcess(options), options)
   }
@@ -171,7 +172,7 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
    */
   attach(child: ServerProcess, options: RunOptions, known?: KnownState): void {
     if (this.child) {
-      throw new Error('Este servidor ya está arrancado.')
+      throw new Error(t('core.start.alreadyRunning'))
     }
 
     this.stopRequested = false
@@ -210,7 +211,7 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
     })
     child.on('notice', (level: LogLine['level'], text: string) => this.pushLog(level, text))
     child.on('error', (err: Error) => {
-      this.pushLog('error', `No se pudo lanzar el servidor: ${err.message}`)
+      this.pushLog('error', t('core.supervisor.launchFailed', { message: err.message }))
     })
     child.once('exit', (code: number | null) => this.finish(code))
 
@@ -278,7 +279,7 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
 
     this.stopRequested = true
     this.setStatus('stopping')
-    this.pushLog('system', 'Guardando la partida y cerrando el servidor...')
+    this.pushLog('system', t('core.supervisor.stopping'))
     if (wasStarting && strategy?.whileStarting) this.pushLog('system', strategy.whileStarting)
 
     const graceMs = strategy?.graceMs ?? DEFAULT_STOP_GRACE_MS
@@ -294,7 +295,7 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
           writeStdin: (text) => child.writeStdin(text)
         }).catch((err: unknown) => {
           const message = err instanceof Error ? err.message : String(err)
-          this.pushLog('warn', `No se pudo pedir el cierre limpio: ${message}`)
+          this.pushLog('warn', t('core.supervisor.stopRequestFailed', { message }))
         })
       ])
     }
@@ -330,8 +331,7 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
         // Último recurso. Se avisa porque puede haber pérdida de datos.
         this.pushLog(
           'warn',
-          `El servidor no respondió al cierre en ${Math.round(graceMs / 1000)} segundos. ` +
-            'Se fuerza el cierre; puede que los últimos cambios de la partida no se hayan guardado.'
+          t('core.supervisor.forcedStop', { seconds: Math.round(graceMs / 1000) })
         )
         child.kill(this.options?.killTree ?? false)
 
@@ -375,11 +375,30 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
     })
   }
 
+  /**
+   * Espera a que el juego confirme un guardado: la línea que su `parseLine`
+   * marca con `saved`. Mejor que esperar un texto, porque el texto que se
+   * enseña sale en el idioma de la app y la marca no cambia.
+   */
+  waitForSave(timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const listener = (): void => {
+        clearTimeout(timer)
+        resolve(true)
+      }
+      const timer = setTimeout(() => {
+        this.off('saved', listener)
+        resolve(false)
+      }, timeoutMs)
+      this.once('saved', listener)
+    })
+  }
+
   /** Envía un comando por stdin, que es como se moderan los jugadores (§9). */
   sendCommand(command: string): void {
     const child = this.child
     if (!child) {
-      throw new Error('El servidor no está arrancado.')
+      throw new Error(t('core.server.notRunning'))
     }
     const clean = command.replace(/[\r\n]+/g, ' ').trim()
     if (clean.length === 0) return
@@ -478,8 +497,8 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
     this.setStatus('crashed')
     const diagnosis = this.options?.diagnoseExit(code, this.recent) ?? {
       code: 'unknown-exit',
-      title: 'El servidor se cerró inesperadamente',
-      detail: `Código de salida ${code}.`
+      title: t('core.supervisor.crashTitle'),
+      detail: t('core.supervisor.exitCode', { code: String(code) })
     }
     this.emit('diagnosis', diagnosis)
     this.emit('exit', code, wasRequested)
@@ -500,8 +519,7 @@ export class ServerSupervisor extends EventEmitter implements SupervisorHandle {
       this.autoRestartEnabled = false
       this.pushLog(
         'error',
-        'El servidor ha fallado 3 veces en 5 minutos. Se desactiva el reinicio ' +
-          'automático para no repetir el error sin parar. Revisa el registro.'
+        t('core.supervisor.crashLoop')
       )
     }
   }

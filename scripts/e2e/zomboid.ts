@@ -401,8 +401,41 @@ async function main(): Promise<void> {
   check('y ha dejado WorkshopItems vacío', /^WorkshopItems=$/m.test(iniConMod))
   check('y el mapa del juego el último en Map=', /^Map=Muldraugh, KY$/m.test(iniConMod), /^Map=.*$/m.exec(iniConMod)?.[0])
 
-  const registro = (await readFile(join(instanceDir(manifest.id), 'launcher.log'), 'utf8')).slice(-40000)
-  check('y el servidor dice que lo carga', /Mod cargado: GetInTheDamnCar/.test(registro))
+  // El registro entero, no su final: el servidor escribe mucho después de
+  // cargar los mods, y los arranques anteriores de esta prueba no llevaban
+  // ninguno. El núcleo habla en español porque nadie le ha cambiado el idioma.
+  const registro = await readFile(join(instanceDir(manifest.id), 'launcher.log'), 'utf8')
+  // Sin las excepciones de las carpetas que el mod no trae (AnimSets…): son
+  // ruido del juego y taparían la línea que importa.
+  const lineasMod = registro
+    .split(/\r?\n/)
+    .filter((l) => /GetInTheDamnCar/i.test(l) && !/Mods=|NoSuchFileException/.test(l))
+  const cargaElMod = lineasMod.some((l) => /Mod cargado: GetInTheDamnCar\./.test(l))
+  // Si falla, lo que el juego escribió de verdad: `parseLine` esconde lo que no
+  // entiende y eso no llega al registro de la app. Su registro propio está en
+  // la carpeta de usuario aislada, que se borra al terminar la prueba.
+  let crudo = ''
+  if (!cargaElMod) {
+    const base = zomboidDirFor(manifest.id)
+    const carpetas = [base, join(base, 'Logs')]
+    const vistos: string[] = []
+    for (const carpeta of carpetas) {
+      for (const nombre of await readdir(carpeta).catch(() => [] as string[])) {
+        if (!nombre.endsWith('.txt')) continue
+        vistos.push(nombre)
+        const texto = await readFile(join(carpeta, nombre), 'utf8').catch(() => '')
+        const lineas = texto.split(/\r?\n/).filter((l) => /GetInTheDamnCar/i.test(l) && !/Exception/.test(l))
+        if (lineas.length) crudo += `[${nombre}] ${lineas.slice(0, 6).join(' | ')} `
+      }
+    }
+    if (!crudo) crudo = `(nada; ficheros: ${vistos.join(', ') || 'ninguno'})`
+  }
+  check(
+    'y el servidor dice que lo carga',
+    cargaElMod,
+    lineasMod.slice(0, 3).map((l) => l.slice(25, 600)).join(' | ') ||
+      `nada en el registro de la app; en console.txt del juego: ${crudo || '(nada)'}`
+  )
   check('sin quejarse de que le falte', !/No se encuentra el mod/.test(registro))
 
   await service.stop(manifest.id)

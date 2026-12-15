@@ -5,6 +5,7 @@ import type { RelocationErrorCode, RelocationProgress } from '@shared/dataFolder
 import { DATA_ENTRIES } from '../paths'
 import { listTree, type TreeListing } from './tree'
 import { hasContent, samePath } from './plan'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Llevar los datos de la app de una carpeta a otra.
@@ -73,7 +74,7 @@ async function clearTargets(to: string, entries: readonly string[]): Promise<voi
       await rmdir(path).catch(() => undefined)
       continue
     }
-    throw new RelocationError('other', `«${entry}» ya existe en ${to}`)
+    throw new RelocationError('other', t('core.relocate.exists', { entry: quote(entry), to }))
   }
 }
 
@@ -82,7 +83,7 @@ export async function relocateData(
   to: string,
   onProgress: Progress = () => undefined
 ): Promise<RelocationResult> {
-  if (samePath(from, to)) throw new RelocationError('other', 'origen y destino son la misma carpeta')
+  if (samePath(from, to)) throw new RelocationError('other', t('core.relocate.same'))
   onProgress({ phase: 'measuring' })
   const present: string[] = []
   for (const entry of DATA_ENTRIES) {
@@ -126,7 +127,7 @@ export async function copyThenRemove(
   entries: readonly string[] = DATA_ENTRIES,
   onProgress: Progress = () => undefined
 ): Promise<RelocationResult> {
-  if (samePath(from, to)) throw new RelocationError('other', 'origen y destino son la misma carpeta')
+  if (samePath(from, to)) throw new RelocationError('other', t('core.relocate.same'))
   const present: string[] = []
   for (const entry of entries) {
     if (await exists(join(from, entry))) present.push(entry)

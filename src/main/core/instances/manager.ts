@@ -15,6 +15,7 @@ import {
 } from '../paths'
 import type { GameAdapter } from '../games/types'
 import { migrateManifest } from './migrations'
+import { currentLocale, t } from '@shared/i18n'
 
 /**
  * Ciclo de vida de las instancias (§5.1), para cualquier juego.
@@ -36,7 +37,7 @@ export async function listInstances(): Promise<InstanceManifest[]> {
     if (manifest) manifests.push(manifest)
   }
 
-  manifests.sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  manifests.sort((a, b) => a.name.localeCompare(b.name, currentLocale()))
   return manifests
 }
 
@@ -106,14 +107,14 @@ export async function createInstance(
   // Las condiciones se aceptan explícitamente; nunca se marcan por el usuario (§6).
   for (const agreement of requiredAgreements(request.game)) {
     if (!request.agreements.includes(agreement.id)) {
-      throw new Error(`Hay que aceptar ${agreement.label} antes de crear el servidor.`)
+      throw new Error(t('core.create.agreement', { agreement: agreement.label }))
     }
   }
 
-  const name = request.name.trim() || 'Servidor'
+  const name = request.name.trim() || t('core.create.defaultName')
 
   if (request.exposure && !['local', 'router', 'tunnel'].includes(request.exposure.mode)) {
-    throw new Error(`Forma de conexión desconocida: ${request.exposure.mode}`)
+    throw new Error(t('core.create.unknownExposure', { mode: request.exposure.mode }))
   }
 
   // Se valida ANTES de tocar el disco: una petición no válida no debe dejar a
@@ -154,14 +155,14 @@ export async function updateInstance(
   game?: GameAdapter
 ): Promise<InstanceManifest> {
   const current = await readManifest(id)
-  if (!current) throw new Error(`No existe la instancia ${id}.`)
+  if (!current) throw new Error(t('core.instance.notFound', { id }))
 
   if (changes.backup) {
     const problem = intervalProblem(intervalMinutes(changes.backup))
     if (problem) throw new Error(problem)
     const { keep } = changes.backup
     if (!Number.isInteger(keep) || keep < 1 || keep > MAX_BACKUP_KEEP) {
-      throw new Error(`Se pueden conservar entre 1 y ${MAX_BACKUP_KEEP} copias.`)
+      throw new Error(t('core.backup.keepRange', { max: MAX_BACKUP_KEEP }))
     }
   }
 

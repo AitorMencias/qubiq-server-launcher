@@ -220,6 +220,13 @@ export async function zomboidSmoke(): Promise<void> {
 
     const cargado = parseLine('LOG  : Mod          f:0 st:6.518.486> loading GetInTheDamnCar')
     check('y el que sí carga también', cargado.hidden !== true && cargado.text.includes('GetInTheDamnCar'), cargado.text)
+    // La build 27379959 escribe el contador con comas en vez de puntos (línea
+    // real de su server-console.txt, 2026-12-15). Sin aceptarlas, el prefijo se
+    // quedaba en la consola y el mod cargado no se reconocía.
+    const conComas = parseLine('LOG  : Mod          f:0 st:38,917,878> loading GetInTheDamnCar')
+    check('con el contador en comas (build 27379959)', conComas.text === 'Mod cargado: GetInTheDamnCar.', conComas.text)
+    const avisoComas = parseLine('WARN : Sprite       f:0 st:29,147,527 at IsoSpriteManager.AddSprite > duplicate texture')
+    check('y el nivel de la línea se sigue leyendo', avisoComas.level === 'warn' && avisoComas.text === 'duplicate texture', avisoComas.text)
     check(
       'lo de quién pisa a quién se guarda, pero no se enseña',
       parseLine('LOG  : Mod  f:0 st:1> mod "A" overrides media/lua/x.lua').hidden === true

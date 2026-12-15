@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { runtimesDir, ensureDir, cacheDir, systemTarPath } from '../../../paths'
 import { download } from '../../../net/downloader'
+import { t } from '@shared/i18n'
 
 const execFileAsync = promisify(execFile)
 
@@ -92,24 +93,21 @@ export async function ensureJava(
     `${ADOPTIUM}/binary/latest/${major}/ga/windows/${arch()}/jdk/hotspot/normal/eclipse`
   const archivePath = join(cacheDir(), `jdk-${major}-${arch()}.zip`)
 
-  onProgress?.('download', 0, `Descargando Java ${major}`)
+  onProgress?.('download', 0, t('core.mc.java.downloading', { major }))
   await download({
     url,
     destination: archivePath,
     onProgress: (received, total) => {
-      onProgress?.('download', total ? received / total : null, `Descargando Java ${major}`)
+      onProgress?.('download', total ? received / total : null, t('core.mc.java.downloading', { major }))
     }
   })
 
-  onProgress?.('extract', null, `Instalando Java ${major}`)
+  onProgress?.('extract', null, t('core.mc.java.installing', { major }))
   await extractZip(archivePath, home)
 
   const javaPath = await findJavaExecutable(home)
   if (!javaPath) {
-    throw new Error(
-      `Se descargó Java ${major} pero no se encontró java.exe dentro del paquete. ` +
-        `Revisa que el antivirus no haya bloqueado la extracción.`
-    )
+    throw new Error(t('core.mc.java.noExe', { major }))
   }
 
   await rm(archivePath, { force: true })
@@ -132,7 +130,7 @@ async function extractZip(archivePath: string, destination: string): Promise<voi
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    throw new Error(`No se pudo descomprimir ${archivePath}: ${message}`)
+    throw new Error(t('core.mc.java.unzipFailed', { file: archivePath, message }))
   }
 }
 

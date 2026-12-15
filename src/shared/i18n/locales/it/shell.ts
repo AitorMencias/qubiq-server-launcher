@@ -58,7 +58,7 @@ export const shell: Translation<typeof source> = {
   'settings.back': 'Indietro',
   'settings.language.title': 'Lingua',
   'settings.language.hint':
-    'Quella di tutta l’interfaccia. I nomi dei giochi e i termini tecnici (RCON, BepInEx…) non vengono tradotti. Alcuni messaggi di errore e di installazione compaiono ancora in spagnolo.',
+    'La lingua di tutta l’app, messaggi di errore e di installazione compresi. I nomi dei giochi e i termini tecnici (RCON, BepInEx…) non si traducono, e ciò che ogni server scrive nella sua console compare così com’è.',
   'settings.language.auto': 'Automatica: quella di Windows ({name})',
   'settings.mode.title': 'Modalità',
   'settings.mode.hint':
@@ -144,6 +144,15 @@ export const shell: Translation<typeof source> = {
     'L’app installa questi plugin propri, ciascuno con il suo codice sorgente e la sua licenza:',
   'settings.about.missingFile':
     '{file} non si trova accanto all’app. Se è un’installazione, reinstallala; in sviluppo, lo genera «npm run build».',
+
+  'update.available': 'Versione {version} disponibile',
+  'update.hint': 'Non si installa da sola: scaricala dalla sua pagina quando vuoi.',
+  'update.see': 'Vedi le novità',
+  'update.dismiss': 'Non avvisarmi più di questa versione',
+  'settings.about.checkUpdates': 'Avvisami quando c’è una nuova versione',
+  'settings.about.checkUpdatesHelp':
+    'Una volta al giorno, all’apertura dell’app, chiede a GitHub qual è l’ultima versione pubblicata. Non scarica né installa nulla: avvisa soltanto.',
+  'settings.about.updateAvailable': 'È disponibile una nuova versione: {version}.',
 
   'relocation.movingTitle': 'Spostamento dei dati di QubiQ',
   'relocation.movingHint':

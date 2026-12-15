@@ -39,6 +39,7 @@ import { parseKeywords, parsePlayerList, parseServerInfo, rustRcon } from './rco
 import { WebRconSilenceError } from '../../net/webrcon'
 import { currentMap, mapsOnDisk } from './wipe'
 import { installOxide, latestOxide, oxideFits, publicBranch, PLUGINS_DIR } from './mods'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Rust como juego del núcleo (fase 7 de la hoja de ruta multijuego).
@@ -73,8 +74,6 @@ const READY_TIMEOUT_MS = 20 * 60_000
  * Lo que sale en la consola cuando el servidor termina de guardar. La copia en
  * caliente espera a ESTE texto, que es el que ya viene traducido.
  */
-const SAVED_TEXT = 'Mapa guardado.'
-const SAVED_PATTERN = /Mapa guardado/
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -176,16 +175,14 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
     const options = request.options
     const worldSize = Math.round(options.worldSize)
     if (!Number.isFinite(worldSize) || worldSize < MIN_WORLD_SIZE || worldSize > MAX_WORLD_SIZE) {
-      throw new Error(
-        `El tamaño del mapa tiene que estar entre ${MIN_WORLD_SIZE} y ${MAX_WORLD_SIZE} metros.`
-      )
+      throw new Error(t('core.rust.sizeRange', { min: MIN_WORLD_SIZE, max: MAX_WORLD_SIZE }))
     }
     const seed = options.seed ?? randomSeed()
     if (!Number.isInteger(seed) || seed < 1 || seed > MAX_SEED) {
-      throw new Error(`La semilla tiene que ser un número entre 1 y ${MAX_SEED}.`)
+      throw new Error(t('core.rust.seedRange', { max: MAX_SEED }))
     }
     for (const key of Object.keys(options.settings ?? {})) {
-      if (!settingInfo(key)) throw new Error(`Rust no tiene ningún ajuste que se llame «${key}».`)
+      if (!settingInfo(key)) throw new Error(t('core.rust.unknownSetting', { key: quote(key) }))
     }
 
     const data: RustData = {
@@ -213,10 +210,10 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
   },
 
   async install(manifest, onProgress) {
-    onProgress('steamcmd', null, 'Preparando SteamCMD')
+    onProgress('steamcmd', null, t('core.steamcmd.preparingShort'))
     await ensureSteamCmd((detail) => onProgress('steamcmd', null, detail))
 
-    onProgress('download', null, 'Descargando Rust de Steam (unos 5,5 GB la primera vez)')
+    onProgress('download', null, t('core.rust.install.downloading'))
     const result = await appUpdate({
       appId: RUST_APP_ID,
       installDir: serverDir(manifest.id),
@@ -224,7 +221,7 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
       onProgress: (progress, label) => {
         const gb = (bytes: number): string => (bytes / 1024 ** 3).toFixed(1)
         const detail =
-          progress.total > 0 ? `${label} · ${gb(progress.done)} de ${gb(progress.total)} GB` : label
+          progress.total > 0 ? t('core.steamcmd.progress', { label, done: gb(progress.done), total: gb(progress.total) }) : label
         onProgress('download', progress.fraction, detail)
       }
     })
@@ -242,13 +239,13 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
     // build; si no, el servidor arranca sin plugins y se dice por qué.
     const oxide = manifest.data.oxide
     if (oxide) {
-      onProgress('oxide', null, 'Volviendo a poner Oxide')
+      onProgress('oxide', null, t('core.rust.install.reapplyOxide'))
       changes.oxide = await reapplyOxide(manifest.id, oxide.added, result.buildId, (detail) =>
         onProgress('oxide', null, detail)
       )
     }
 
-    onProgress('done', 1, 'Servidor listo')
+    onProgress('done', 1, t('core.install.done'))
     return changes
   },
 
@@ -285,17 +282,14 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
   async launch(manifest) {
     const command = executablePath(manifest.id)
     if (!(await exists(command))) {
-      throw new Error('Falta el ejecutable del servidor. Reinstálalo desde Configuración → Servidor.')
+      throw new Error(t('core.rust.missingExe'))
     }
 
     // La consola remota va en el puerto siguiente y es por donde se para el
     // servidor. Si otro programa la tiene cogida, arrancar sería dejar un
     // servidor que la app no puede parar sin matarlo: mejor decirlo antes.
     if (await isPortInUse(rconPortFor(manifest.port))) {
-      throw new Error(
-        `El puerto ${rconPortFor(manifest.port)} (TCP), que usa la app para hablar con el servidor, ` +
-          'lo tiene ocupado otro programa. Cambia el puerto del servidor en Configuración → Conexión.'
-      )
+      throw new Error(t('core.rust.rconPortBusy', { port: rconPortFor(manifest.port) }))
     }
 
     await mkdir(identityDir(manifest.id), { recursive: true })
@@ -323,9 +317,7 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
       kind: 'api',
       request: () => quit(manifest),
       graceMs: STOP_GRACE_MS,
-      whileStarting:
-        'Rust no atiende la orden de parar mientras genera el mapa. Se parará, guardando, en cuanto ' +
-        'termine: con un mapa grande, unos minutos.'
+      whileStarting: t('core.rust.stopWhileGenerating')
     }
   },
 
@@ -425,7 +417,7 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
     // Las dos vías a la vez: la respuesta de la orden y la línea del registro.
     // Con un mapa lleno, entre un mensaje y el siguiente puede pasar más que el
     // silencio con el que la consola remota da la respuesta por terminada.
-    const guardado = supervisor.waitForLog(SAVED_PATTERN, 120_000)
+    const guardado = supervisor.waitForSave(120_000)
     const answer = await rustRcon(manifest, 'server.save', 120_000).catch(() => '')
     if (!/Saving complete/i.test(answer) && !(await guardado)) return false
     return waitUntilQuiet(identityDir(manifest.id))
@@ -468,9 +460,7 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
       if (await isUdpPortInUse(manifest.port)) {
         return {
           ok: false,
-          error:
-            'El servidor tiene su puerto abierto pero todavía no contesta. Suele ser que aún está ' +
-            'generando el mapa.'
+          error: t('core.rust.portOpenSilent')
         }
       }
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
@@ -487,10 +477,7 @@ export const rustAdapter: GameAdapter<RustManifest, RustCreateRequest> = {
     if (!registration.registered) {
       return {
         reachable: false,
-        error:
-          'Steam no tiene registrado ningún servidor de Rust en tu dirección. Si acabas de ' +
-          'arrancarlo, dale un minuto: el alta la hace el servidor hacia fuera en cuanto termina ' +
-          'el mapa. La prueba de verdad es que entre alguien de otra red.'
+        error: t('core.rust.notListed')
       }
     }
     return { reachable: true }
@@ -598,67 +585,65 @@ export function parseLine(raw: string): ParsedEvent {
     // clientes del juego): la forma es la del registro de Rust de siempre. No
     // deciden nada: quién está dentro se le pregunta al servidor (`poll`).
     const entra = /^<dirección>\/(\d+)\/(.+?) joined \[/.exec(sinIp)
-    if (entra) return { level: 'info', text: `${entra[2]} ha entrado.` }
+    if (entra) return { level: 'info', text: t('core.log.joined', { player: entra[2] }) }
     const sale = /^<dirección>\/(\d+)\/(.+?) disconnecting: (.*)$/.exec(sinIp)
-    if (sale) return { level: 'info', text: `${sale[2]} ha salido.` }
+    if (sale) return { level: 'info', text: t('core.log.left', { player: sale[2] }) }
 
     return { level: 'info', text: sinIp, hidden: true }
   }
   FOREIGN_IP.lastIndex = 0
 
   if (/^Server startup complete/.test(clean)) {
-    return { level: 'info', text: 'Mapa cargado. El servidor ya acepta jugadores.', ready: true }
+    return { level: 'info', text: t('core.rust.log.ready'), ready: true }
   }
 
   const generando = /^Generating procedural map of size (\d+) with seed (\d+)/.exec(clean)
   if (generando) {
     return {
       level: 'info',
-      text:
-        `Preparando el mapa (${generando[1]} m, semilla ${generando[2]}). Si es nuevo, generarlo ` +
-        'tarda unos minutos.'
+      text: t('core.rust.log.preparingMap', { size: generando[1], seed: generando[2] })
     }
   }
 
   const guardado = /^Spawning (\d+) entities from save/.exec(clean)
   if (guardado) {
-    return { level: 'info', text: `Recuperando lo construido (${guardado[1]} objetos del mapa)…` }
+    return { level: 'info', text: t('core.rust.log.loadingSave', { count: guardado[1] }) }
   }
 
   if (/^SteamServer Connected/.test(clean)) {
-    return { level: 'info', text: 'Conectado con Steam: el servidor ya sale en la lista del juego.' }
+    return { level: 'info', text: t('core.rust.log.steamReady') }
   }
 
   // El guardado automático solo deja «Saved N ents»; «Saving complete» sale
   // cuando se pide por la consola remota. Los dos cuentan para el historial:
   // el servicio junta en uno los que llegan seguidos.
-  if (/^Saving complete/.test(clean)) return { level: 'info', text: SAVED_TEXT, saved: true }
+  if (/^Saving complete/.test(clean)) return { level: 'info', text: t('core.rust.log.saved'), saved: true }
   if (/^Saved [\d,.]+ ents/.test(clean)) {
-    return { level: 'info', text: 'Guardando el mapa…', hidden: true, saved: true }
+    return { level: 'info', text: t('core.rust.log.saving'), hidden: true, saved: true }
   }
 
   if (/Server Shutting Down/.test(clean)) {
-    return { level: 'info', text: 'Cerrando el servidor…' }
+    return { level: 'info', text: t('core.rust.log.stopping') }
   }
 
   if (/^RCON: IP .* attempted to connect with incorrect password/.test(clean)) {
     return {
       level: 'warn',
-      text: 'Algo ha intentado entrar en la consola remota del servidor con una contraseña que no es.'
+      text: t('core.rust.log.rconBadPassword')
     }
   }
 
   // Oxide. Lo que dice por consola está grabado con Oxide 2.0.7726.
   const oxide = /^Loading Oxide Core v([\d.]+)/.exec(clean)
-  if (oxide) return { level: 'info', text: 'Cargando Oxide, el cargador de plugins…' }
+  if (oxide) return { level: 'info', text: t('core.rust.log.oxideLoading') }
   if (/^\[CSharp\] Downloading Oxide\.Compiler\.exe/.test(clean)) {
-    return { level: 'info', text: 'Oxide está descargando su compilador (solo la primera vez).' }
+    return { level: 'info', text: t('core.rust.log.oxideCompiler') }
   }
   const cargado = /^Loaded plugin (.+?) v([\d.]+) by (.+)$/.exec(clean)
   if (cargado) {
     // Los dos de serie de Oxide (Unity y Rust) no son plugins del usuario.
     if (/^(Unity|Rust)$/.test(cargado[1]!)) return { level: 'info', text: clean, hidden: true }
-    return { level: 'info', text: `Plugin en marcha: ${cargado[1]} (versión ${cargado[2]}).` }
+    return { level: 'info', text: t('core.rust.log.pluginLoaded', { plugin: cargado[1], version: cargado[2] }) }
   }
   const descargado = /^Unloaded plugin (.+?) v([\d.]+)/.exec(clean)
   if (descargado) return { level: 'info', text: `Plugin detenido: ${descargado[1]}.` }
@@ -671,9 +656,7 @@ export function parseLine(raw: string): ParsedEvent {
   if (noCompila) {
     return {
       level: 'error',
-      text:
-        `El plugin ${noCompila[1]} no compila con esta versión de Rust: no va a funcionar. Busca ` +
-        'si hay versión nueva en Configuración → Plugins.'
+      text: t('core.rust.log.pluginBroken', { plugin: noCompila[1] })
     }
   }
 
@@ -699,18 +682,16 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/Server Shutting Down \(quit\)/.test(recent)) {
     return {
       code: 'clean-exit',
-      title: 'El servidor se ha cerrado',
-      detail: 'Se cerró con normalidad, guardando el mapa (alguien mandó «quit» por la consola).'
+      title: t('core.rust.diag.cleanTitle'),
+      detail: t('core.rust.diag.cleanDetail')
     }
   }
 
   if (/Couldn't start server|Failed to bind|Address already in use|Couldn't Start Server/i.test(recent)) {
     return {
       code: 'port-in-use',
-      title: 'El puerto ya está ocupado',
-      detail:
-        'Otro programa está usando alguno de los puertos del servidor (el de juego o los dos ' +
-        'siguientes). Cambia el puerto en Configuración → Conexión o cierra lo que lo esté usando.',
+      title: t('core.rust.diag.portTitle'),
+      detail: t('core.rust.diag.portDetail'),
       action: { kind: 'change-port' }
     }
   }
@@ -718,28 +699,23 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/OutOfMemory|out of memory|Could not allocate memory/i.test(recent)) {
     return {
       code: 'out-of-memory',
-      title: 'El equipo se ha quedado sin memoria',
-      detail:
-        'Rust es el más pesado de todos: un mapa mediano usa más de 4 GB solo arrancar. Cierra lo ' +
-        'que puedas —incluidos otros servidores— o elige un mapa más pequeño en el próximo borrado.'
+      title: t('core.rust.diag.memoryTitle'),
+      detail: t('core.rust.diag.memoryDetail')
     }
   }
 
   if (/Oxide/i.test(recent) && /MissingMethodException|TypeLoadException|MissingFieldException/.test(recent)) {
     return {
       code: 'oxide-mismatch',
-      title: 'Oxide no encaja con esta versión de Rust',
-      detail:
-        'El cargador de plugins es de otra versión del juego. Mira Configuración → Plugins: si ya ' +
-        'ha salido la Oxide nueva se puede volver a poner, y si no, quitarlo deja el servidor como ' +
-        'vino de Steam.'
+      title: t('core.rust.diag.oxideTitle'),
+      detail: t('core.rust.diag.oxideDetail')
     }
   }
 
   return {
     code: 'unknown-exit',
-    title: 'El servidor se cerró inesperadamente',
-    detail: `Código de salida ${code}. Mira las últimas líneas de la consola para ver qué pasó.`
+    title: t('core.rust.diag.unknownTitle'),
+    detail: t('core.rust.diag.unknownDetail', { code: String(code) })
   }
 }
 
@@ -748,7 +724,10 @@ export const rustPaths = {
   identityDir,
   pluginsDir: (id: string): string => join(serverDir(id), ...PLUGINS_DIR.split('/')),
   readyTimeoutMs: READY_TIMEOUT_MS,
-  savedText: SAVED_TEXT,
+  /** El texto de la línea de guardado, en el idioma de la app (getter: se lee al usarlo). */
+  get savedText(): string {
+    return t('core.rust.log.saved')
+  },
   installedBuildId: (id: string): Promise<string | null> => installedBuildId(serverDir(id), RUST_APP_ID)
 }
 

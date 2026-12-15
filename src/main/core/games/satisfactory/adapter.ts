@@ -20,6 +20,7 @@ import {
 import { requireBranch, steamVersions } from '../steamVersions'
 import { isPortFree } from '../../net/network'
 import * as api from './api'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Satisfactory como juego del núcleo (fase 2 de la hoja de ruta multijuego).
@@ -145,17 +146,10 @@ async function withToken<T>(
  */
 async function ensurePortsFree(manifest: SatisfactoryManifest): Promise<void> {
   if (!(await isPortFree(manifest.port, 'tcp+udp'))) {
-    throw new Error(
-      `El puerto ${manifest.port} ya está ocupado por otro programa. Cámbialo en ` +
-        'Configuración → Conexión, o cierra lo que lo esté usando.'
-    )
+    throw new Error(t('core.sf.portBusy', { port: manifest.port }))
   }
   if (!(await isPortFree(RELIABLE_PORT, 'tcp'))) {
-    throw new Error(
-      `El puerto ${RELIABLE_PORT}, que Satisfactory usa siempre para su mensajería, está ocupado. ` +
-        'Casi seguro que ya tienes otro servidor de Satisfactory en marcha: solo puede haber uno a ' +
-        'la vez, porque ese puerto no se puede cambiar. Para el otro y vuelve a intentarlo.'
-    )
+    throw new Error(t('core.sf.reliablePortBusy', { port: RELIABLE_PORT }))
   }
 }
 
@@ -164,12 +158,12 @@ async function waitForApi(port: number, timeoutMs: number, child?: ChildProcess)
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (child && child.exitCode !== null) {
-      throw new Error(`El servidor se cerró al arrancar (código ${child.exitCode}).`)
+      throw new Error(t('core.sf.exitedOnStart', { code: child.exitCode }))
     }
     if (await api.healthCheck(port)) return
     await wait(2_000)
   }
-  throw new Error('El servidor no llegó a responder. Revisa el registro de la consola.')
+  throw new Error(t('core.sf.noAnswer'))
 }
 
 /**
@@ -215,7 +209,7 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
   async prepareCreate(request, name) {
     const options = request.options
     if (options.adminPassword.trim().length < 4) {
-      throw new Error('La contraseña de administrador tiene que tener al menos 4 caracteres.')
+      throw new Error(t('core.sf.passwordShort'))
     }
 
     const sessionName = options.sessionName.trim() || name
@@ -246,10 +240,10 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
    * hecho de estar reclamado siguen ahí, y volver a reclamarlo fallaría.
    */
   async install(manifest, onProgress) {
-    onProgress('steamcmd', null, 'Preparando SteamCMD')
+    onProgress('steamcmd', null, t('core.steamcmd.preparingShort'))
     await ensureSteamCmd((detail) => onProgress('steamcmd', null, detail))
 
-    onProgress('download', null, 'Descargando Satisfactory de Steam (unos 15 GB la primera vez)')
+    onProgress('download', null, t('core.sf.install.downloading'))
     const result = await appUpdate({
       appId: SATISFACTORY_APP_ID,
       installDir: serverDir(manifest.id),
@@ -257,7 +251,7 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
       onProgress: (progress, label) => {
         const gb = (bytes: number): string => (bytes / 1024 ** 3).toFixed(1)
         const detail =
-          progress.total > 0 ? `${label} · ${gb(progress.done)} de ${gb(progress.total)} GB` : label
+          progress.total > 0 ? t('core.steamcmd.progress', { label, done: gb(progress.done), total: gb(progress.total) }) : label
         onProgress('download', progress.fraction, detail)
       }
     })
@@ -267,9 +261,9 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
     }
 
     // Primer arranque: reclamar el servidor y dejar la partida creada.
-    onProgress('claim', null, 'Arrancando el servidor por primera vez')
+    onProgress('claim', null, t('core.sf.install.firstStart'))
     const changes = await withTemporaryServer(manifest, async (target) => {
-      onProgress('claim', null, 'Poniéndole nombre y contraseña al servidor')
+      onProgress('claim', null, t('core.sf.install.claiming'))
       const token = await claimOrLogin(manifest)
       tokens.set(manifest.id, token)
       const admin = { port: manifest.port, token }
@@ -277,7 +271,7 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
       await api.setClientPassword(admin, manifest.data.clientPassword)
 
       if (manifest.data.sessionName) {
-        onProgress('claim', null, `Creando la partida «${manifest.data.sessionName}»`)
+        onProgress('claim', null, t('core.sf.install.creatingSession', { session: quote(manifest.data.sessionName) }))
         await api.createNewGame(admin, { sessionName: manifest.data.sessionName })
         await waitForGame(admin)
       }
@@ -286,7 +280,7 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
       return { gameVersion: version ?? undefined }
     })
 
-    onProgress('claim', 1, 'Servidor listo')
+    onProgress('claim', 1, t('core.install.done'))
     return { ...changes, claimed: true, buildId: result.buildId ?? undefined, branch: result.branch }
   },
 
@@ -334,9 +328,7 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
       cwd: serverDir(manifest.id)
     }
     if (!(await exists(spec.command))) {
-      throw new Error(
-        'Falta el ejecutable del servidor. Reinstálalo desde Configuración → Servidor.'
-      )
+      throw new Error(t('core.sf.missingExe'))
     }
     // Un token de un arranque anterior ya no vale.
     tokens.delete(manifest.id)
@@ -422,7 +414,7 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
   async ping(manifest) {
     const start = Date.now()
     if (!(await api.healthCheck(manifest.port))) {
-      return { ok: false, error: 'El servidor no responde.' }
+      return { ok: false, error: t('core.sf.notResponding') }
     }
     const latencyMs = Date.now() - start
 
@@ -435,7 +427,7 @@ export const satisfactoryAdapter: GameAdapter<SatisfactoryManifest, Satisfactory
         playersOnline: state.playersConnected,
         playersMax: state.playerLimit,
         latencyMs,
-        error: state.gameRunning ? undefined : 'El servidor está arrancado pero sin partida cargada.'
+        error: state.gameRunning ? undefined : t('core.sf.noSession')
       }
     } catch {
       // Responde, pero no deja mirar dentro: para el jugador está arriba igual.
@@ -485,7 +477,7 @@ export async function waitForGame(target: api.ApiTarget, sessionName?: string): 
     }
     await wait(3_000)
   }
-  throw new Error('La partida no terminó de cargarse.')
+  throw new Error(t('core.sf.sessionNotLoaded'))
 }
 
 /**
@@ -525,7 +517,7 @@ export function parseLine(raw: string): ParsedEvent {
   // (cuántos hay dentro lo dice la API, que es la que manda).
   const joined = /Join succeeded:\s*(.+)$/.exec(clean)
   if (joined) {
-    return { level: 'info', text: `${joined[1]!.trim()} ha entrado en la partida`, playerJoined: joined[1]!.trim() }
+    return { level: 'info', text: t('core.sf.log.joined', { player: joined[1]!.trim() }), playerJoined: joined[1]!.trim() }
   }
 
   // Alguien ha intentado entrar por IP a pelo. El juego lo rechaza porque el
@@ -535,23 +527,20 @@ export function parseLine(raw: string): ParsedEvent {
   if (/No EncryptionToken specified|Encryption token missing/i.test(clean)) {
     return {
       level: 'warn',
-      text:
-        'Alguien ha intentado entrar con una conexión directa por IP y el juego lo ha rechazado. ' +
-        'Hay que añadir el servidor desde Satisfactory: Servidores → Añadir servidor, con la ' +
-        'dirección que da la app.'
+      text: t('core.sf.log.directIp')
     }
   }
 
   if (/Remote Server Shutdown initiated/.test(clean)) {
-    return { level: 'system', text: 'Cerrando el servidor a petición de la app…' }
+    return { level: 'system', text: t('core.sf.log.stopping') }
   }
 
   if (/Server API listening on/.test(clean)) {
-    return { level: 'info', text: 'Panel del servidor listo. Cargando la partida…' }
+    return { level: 'info', text: t('core.sf.log.apiReady') }
   }
 
   if (/Server startup time elapsed/.test(clean)) {
-    return { level: 'info', text: 'Partida cargada.' }
+    return { level: 'info', text: t('core.sf.log.sessionLoaded') }
   }
 
   // SML escribe la lista de lo que ha cargado, un mod por línea
@@ -567,8 +556,8 @@ export function parseLine(raw: string): ParsedEvent {
   if (mod) {
     if (mod[1] === 'FactoryGame') return { level: 'info', text: clean, hidden: true }
     return mod[1] === 'SML'
-      ? { level: 'info', text: `Cargador de mods SML ${mod[2]} en marcha.` }
-      : { level: 'info', text: `Mod cargado: ${mod[1]} ${mod[2]}` }
+      ? { level: 'info', text: t('core.sf.log.sml', { version: mod[2] }) }
+      : { level: 'info', text: t('core.sf.log.modLoaded', { mod: mod[1], version: mod[2] }) }
   }
 
   // Lo que deja cada guardado, automático o pedido (medido en su registro:
@@ -586,11 +575,8 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/Failed to bind|bind address|Address already in use/i.test(recent)) {
     return {
       code: 'port-in-use',
-      title: 'El puerto ya está ocupado',
-      detail:
-        'Otro programa está usando ese puerto, o hay otro servidor de Satisfactory en marcha ' +
-        '(solo puede haber uno: el puerto 8888 de la mensajería del juego es siempre el mismo). ' +
-        'Cambia el puerto en Configuración → Conexión o para el otro servidor.',
+      title: t('core.sf.diag.portTitle'),
+      detail: t('core.sf.diag.portDetail'),
       action: { kind: 'change-port' }
     }
   }
@@ -598,27 +584,23 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/Fatal error|LowLevelFatalError|Assertion failed/i.test(recent)) {
     return {
       code: 'game-crash',
-      title: 'El servidor ha fallado',
-      detail:
-        'El juego se ha cerrado por un error interno. Si se repite, prueba a reinstalarlo desde ' +
-        'Configuración → Servidor: comprueba los ficheros sin volver a descargarlo todo.'
+      title: t('core.sf.diag.crashedTitle'),
+      detail: t('core.sf.diag.crashedDetail')
     }
   }
 
   if (/out of memory|OOM|Failed to allocate/i.test(recent)) {
     return {
       code: 'out-of-memory',
-      title: 'El equipo se ha quedado sin memoria',
-      detail:
-        'Satisfactory pide 8 GB libres, y 16 con partidas grandes o más de cuatro jugadores. ' +
-        'Cierra otros programas (o el juego, si lo tienes abierto en este mismo equipo) y vuelve a arrancarlo.'
+      title: t('core.sf.diag.memoryTitle'),
+      detail: t('core.sf.diag.memoryDetail')
     }
   }
 
   return {
     code: 'unknown-exit',
-    title: 'El servidor se cerró inesperadamente',
-    detail: `Código de salida ${code}. Mira las últimas líneas de la consola para ver qué pasó.`
+    title: t('core.sf.diag.unknownTitle'),
+    detail: t('core.sf.diag.unknownDetail', { code: String(code) })
   }
 }
 

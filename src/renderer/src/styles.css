@@ -1867,6 +1867,63 @@ button.link:hover:not(:disabled) {
   user-select: text;
 }
 
+/* Aviso de versión nueva en «Acerca de» y la casilla para no recibirlo. */
+.about-updates {
+  margin: 4px 0 16px;
+}
+
+.about-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+/* --- Aviso de versión nueva en la barra lateral (1.1.0) -------------------- */
+
+.update-notice {
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 8px;
+  background: #16233a;
+}
+
+.update-notice-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.update-notice-head strong {
+  flex: 1;
+  font-size: 13px;
+  white-space: normal;
+}
+
+.update-notice p {
+  margin: 4px 0 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.sidebar-footer .update-notice button.update-notice-close {
+  width: auto;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.sidebar-footer .update-notice button.update-notice-close:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
 /* --- Acceso remoto (§19.31) ------------------------------------------------ */
 
 .remote-card .alert p + p {

@@ -3,6 +3,7 @@ import { cp, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join, posix } from 'node:path'
 import { promisify } from 'node:util'
 import { ensureDir, instanceDir, serverDir, systemTarPath } from '../paths'
+import { t } from '@shared/i18n'
 
 const execFileAsync = promisify(execFile)
 
@@ -63,7 +64,7 @@ export async function extractZip(zipPath: string, destination: string): Promise<
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    throw new Error(`No se pudo descomprimir el mod: ${message}`)
+    throw new Error(t('core.mods.unzipFailed', { message }))
   }
 }
 

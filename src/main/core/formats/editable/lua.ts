@@ -6,6 +6,7 @@ import {
   resolveChanges,
   type EditableDocument
 } from './common'
+import { t } from '@shared/i18n'
 
 /**
  * Tablas Lua de configuración, con la misma regla que los demás editores: se
@@ -113,7 +114,7 @@ export function parseLua(content: string): EditableDocument {
         type: parsed.type,
         value: parsed.value,
         editable: parsed.editable,
-        ...(parsed.editable ? {} : { readOnlyReason: 'la app no sabe leer este valor' }),
+        ...(parsed.editable ? {} : { readOnlyReason: t('core.config.ro.unreadable') }),
         description: meta.description,
         ...(meta.defaultValue !== undefined ? { defaultValue: meta.defaultValue } : {}),
         ...(meta.allowed ? { allowed: meta.allowed, allowedLabels: meta.allowedLabels } : {}),

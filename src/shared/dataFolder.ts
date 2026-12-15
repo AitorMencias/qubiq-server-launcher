@@ -4,8 +4,8 @@ import type { Language } from './i18n'
  * La carpeta de datos de la app y su traslado a otro sitio.
  *
  * Todo lo que el núcleo tiene que contar aquí va en códigos con sus datos, no
- * en frases: la pantalla lo dice en el idioma elegido. Es lo que se hará con el
- * resto de mensajes del núcleo en la segunda entrega de los idiomas.
+ * en frases: la pantalla lo dice en el idioma elegido. El resto de mensajes del
+ * núcleo los dice el propio proceso principal con t() (1.1.0, ANALISIS.md §19.38).
  */
 
 export interface DataFolderInfo {

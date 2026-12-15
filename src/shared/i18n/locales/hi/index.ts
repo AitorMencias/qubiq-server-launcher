@@ -10,6 +10,14 @@ import { enshrouded } from './enshrouded'
 import { rust } from './rust'
 import { remote } from './remote'
 import { links } from './links'
+import { core } from './core'
+import { coreMinecraft } from './coreMinecraft'
+import { coreSatisfactory } from './coreSatisfactory'
+import { coreValheim } from './coreValheim'
+import { coreFactorio } from './coreFactorio'
+import { coreZomboid } from './coreZomboid'
+import { coreEnshrouded } from './coreEnshrouded'
+import { coreRust } from './coreRust'
 import type { Dictionary } from '../../types'
 
 /** Hindi. */
@@ -25,5 +33,13 @@ export const hi: Dictionary = {
   ...enshrouded,
   ...rust,
   ...remote,
-  ...links
+  ...links,
+  ...core,
+  ...coreMinecraft,
+  ...coreSatisfactory,
+  ...coreValheim,
+  ...coreFactorio,
+  ...coreZomboid,
+  ...coreEnshrouded,
+  ...coreRust
 }

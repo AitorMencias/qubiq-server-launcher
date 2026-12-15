@@ -1,4 +1,5 @@
 import { fetchJson } from '../../../net/http'
+import { t } from '@shared/i18n'
 
 /**
  * NeoForge (§4.4). Nació en 2023 como continuación de Forge y hoy es donde van
@@ -131,7 +132,7 @@ export async function resolveBuild(
 ): Promise<NeoForgeBuild> {
   const builds = (await listAllBuilds()).filter((b) => b.minecraftVersion === minecraftVersion)
   if (builds.length === 0) {
-    throw new Error(`NeoForge no publica ninguna versión para Minecraft ${minecraftVersion}.`)
+    throw new Error(t('core.mc.neoforge.noVersion', { version: minecraftVersion }))
   }
 
   const stable = builds.filter((b) => !b.experimental).pop()
@@ -139,11 +140,7 @@ export async function resolveBuild(
 
   const latest = builds[builds.length - 1]!
   if (!allowExperimental) {
-    throw new Error(
-      `NeoForge solo tiene versiones en pruebas para Minecraft ${minecraftVersion} ` +
-        `(la última es ${latest.version}). Elige otra versión o acepta la versión en pruebas ` +
-        'al crear el servidor.'
-    )
+    throw new Error(t('core.mc.neoforge.onlyBeta', { version: minecraftVersion, latest: latest.version }))
   }
   return buildFor(latest.version, true)
 }

@@ -7,6 +7,7 @@ import {
   type RemoteClientError,
   type RemoteResponse
 } from '@shared/remote'
+import { t } from '@shared/i18n'
 
 /**
  * Llamadas HTTPS de un QubiQ a otro (0.13.0), con la huella del certificado
@@ -135,7 +136,7 @@ export async function postPinned<T>(
         let size = 0
         res.on('data', (chunk: Buffer) => {
           size += chunk.length
-          if (size > MAX_REPLY) return done(new ClientFailure('not-qubiq', 'respuesta demasiado grande'))
+          if (size > MAX_REPLY) return done(new ClientFailure('not-qubiq', t('core.remote.replyTooLarge')))
           chunks.push(chunk)
         })
         res.on('error', (err) => done(new ClientFailure('offline', err.message)))

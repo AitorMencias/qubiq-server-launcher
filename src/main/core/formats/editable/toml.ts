@@ -10,6 +10,7 @@ import {
   type EditableDocument,
   type ListLayout
 } from './common'
+import { quote, t } from '@shared/i18n'
 
 /**
  * TOML de mods (Forge y NeoForge), editado por líneas.
@@ -114,7 +115,7 @@ export function parseToml(content: string): EditableDocument {
     if (first === '[') {
       const span = readArray(lines, i, start, eol)
       if (!span) {
-        records.push(readOnly(base, raw.slice(start), 'es una lista que no se ha podido leer', i))
+        records.push(readOnly(base, raw.slice(start), t('core.config.ro.unreadableList'), i))
         continue
       }
       const editable = span.problem === null
@@ -141,7 +142,7 @@ export function parseToml(content: string): EditableDocument {
     }
 
     if (first === '{') {
-      records.push(readOnly(base, stripComment(raw.slice(start)).trim(), 'es una tabla escrita en una línea', i))
+      records.push(readOnly(base, stripComment(raw.slice(start)).trim(), t('core.config.ro.inlineTable'), i))
       continue
     }
 
@@ -152,14 +153,14 @@ export function parseToml(content: string): EditableDocument {
         endLine = i + 1
         while (endLine < lines.length && !lines[endLine]!.includes(fence)) endLine++
       }
-      records.push(readOnly(base, '', 'es un texto de varias líneas', i))
+      records.push(readOnly(base, '', t('core.config.ro.multiline'), i))
       i = Math.min(endLine, lines.length - 1)
       continue
     }
 
     const token = readScalar(raw, start)
     if (!token) {
-      records.push(readOnly(base, stripComment(raw.slice(start)).trim(), 'tiene un formato que no se reconoce', i))
+      records.push(readOnly(base, stripComment(raw.slice(start)).trim(), t('core.config.ro.unknownFormat'), i))
       continue
     }
 
@@ -169,7 +170,7 @@ export function parseToml(content: string): EditableDocument {
         type: token.type,
         value: token.value,
         editable: token.editable,
-        readOnlyReason: token.editable ? undefined : 'tiene un formato que no se reconoce'
+        readOnlyReason: token.editable ? undefined : t('core.config.ro.unknownFormat')
       },
       line: i,
       start,
@@ -368,12 +369,12 @@ function readArray(
         continue
       }
       if (c === '#') {
-        problem = 'tiene comentarios entre sus elementos'
+        problem = t('core.config.ro.commentedList')
         break
       }
       if (c === ']') {
         const kind = [...kinds]
-        if (kind.length > 1) problem ??= 'mezcla textos y números'
+        if (kind.length > 1) problem ??= t('core.config.ro.mixedTextNumbers')
         const closeIndent = l > line && raw.slice(0, i).trim() === '' ? raw.slice(0, i) : null
         return {
           items,
@@ -395,7 +396,7 @@ function readArray(
       if (c === '[' || c === '{') {
         // Listas de listas o de tablas: se busca el cierre para no perderse,
         // pero no se ofrece editarla.
-        problem = 'sus elementos tienen varias partes'
+        problem = t('core.config.ro.nestedItems')
         const close = findClose(lines, l, i)
         if (!close) return null
         l = close.line
@@ -405,10 +406,10 @@ function readArray(
       }
       const token = readScalar(raw, i)
       if (!token) return null
-      if (token.type === 'text' && token.quote === null) problem ??= 'tiene un formato que no se reconoce'
+      if (token.type === 'text' && token.quote === null) problem ??= t('core.config.ro.unknownFormat')
       if (token.quote) itemQuote ??= token.quote
       kinds.add(token.type === 'text' ? 'string' : token.type === 'boolean' ? 'boolean' : 'number')
-      if (token.type === 'boolean') problem ??= 'es una lista de sí o no'
+      if (token.type === 'boolean') problem ??= t('core.config.ro.boolList')
       if (token.type === 'number') itemDecimal = true
       items.push(token.value)
       i = token.end
@@ -474,7 +475,7 @@ function format(record: TomlRecord, value: unknown): string {
       if (record.itemKind === 'number') {
         const bad = items.find((v) => !Number.isFinite(Number(v)))
         if (bad !== undefined) {
-          throw new Error(`«${option.path.join('.')}» solo admite números, y «${bad}» no lo es.`)
+          throw new Error(t('core.config.numbersOnly', { name: quote(option.path.join('.')), value: quote(bad) }))
         }
         return layoutList(
           items.map((v) => formatNumber(Number(v), record.itemDecimal ?? false)),

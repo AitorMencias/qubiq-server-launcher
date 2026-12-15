@@ -56,7 +56,7 @@ export const shell: Translation<typeof source> = {
   'settings.back': '戻る',
   'settings.language.title': '言語',
   'settings.language.hint':
-    'インターフェース全体の言語です。ゲーム名と技術用語（RCON、BepInEx…）は翻訳しません。一部のエラーやインストールのメッセージはまだスペイン語で表示されます。',
+    'アプリ全体の言語です。エラーやインストールのメッセージも含みます。ゲーム名や技術用語（RCON、BepInEx…）は翻訳せず、各サーバーがコンソールに書く内容はそのまま表示します。',
   'settings.language.auto': '自動：Windows と同じ（{name}）',
   'settings.mode.title': 'モード',
   'settings.mode.hint':
@@ -136,6 +136,15 @@ export const shell: Translation<typeof source> = {
   'settings.about.plugins': 'このアプリは次の独自プラグインをインストールします。それぞれソースコードとライセンスがあります：',
   'settings.about.missingFile':
     'アプリと同じ場所に {file} が見つかりません。インストール版なら再インストールしてください。開発中なら「npm run build」で生成されます。',
+
+  'update.available': 'バージョン {version} が公開されています',
+  'update.hint': '自動ではインストールされません。好きなときにページからダウンロードしてください。',
+  'update.see': '新機能を見る',
+  'update.dismiss': 'このバージョンについては通知しない',
+  'settings.about.checkUpdates': '新しいバージョンが出たら知らせる',
+  'settings.about.checkUpdatesHelp':
+    '1日に1回、アプリを開いたときに GitHub へ最新の公開バージョンを問い合わせます。何もダウンロード・インストールせず、お知らせするだけです。',
+  'settings.about.updateAvailable': '新しいバージョンがあります：{version}。',
 
   'relocation.movingTitle': 'QubiQ のデータを移動しています',
   'relocation.movingHint':

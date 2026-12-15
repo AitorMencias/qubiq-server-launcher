@@ -6,6 +6,7 @@ import { service } from '../core/service'
 import type { EnshroudedConfigChanges } from '../core/games/enshrouded/service'
 import { ACCEPTED_EXTENSIONS, MODS_DIR } from '../core/games/enshrouded/mods'
 import { serverDir } from '../core/paths'
+import { t } from '@shared/i18n'
 
 /**
  * Puente IPC de las operaciones exclusivas de Enshrouded.
@@ -65,11 +66,11 @@ export function registerEnshroudedIpc(): void {
   ipcMain.handle(ENSHROUDED_IPC.pickModFile, async (e): Promise<string | null> => {
     const window = BrowserWindow.fromWebContents(e.sender)
     const options: OpenDialogOptions = {
-      title: 'Fichero del mod que quieres instalar',
-      buttonLabel: 'Instalar este',
+      title: t('core.en.pickMod.title'),
+      buttonLabel: t('core.en.pickMod.button'),
       filters: [
         {
-          name: 'Mod de Enshrouded (.dll, .zip)',
+          name: t('core.en.pickMod.filter'),
           extensions: ACCEPTED_EXTENSIONS.map((ext) => ext.replace('.', ''))
         }
       ],

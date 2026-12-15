@@ -3,6 +3,7 @@ import { readdir, stat, rm, access } from 'node:fs/promises'
 import type { CreateWorldRequest, WorldInfo } from '@shared/games/minecraft/types'
 import { childPath, serverDir } from '../../../paths'
 import { PropertiesFile } from '../config/properties'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Gestión de mundos (§8).
@@ -155,20 +156,20 @@ export async function listWorlds(id: string): Promise<WorldInfo[]> {
 export function validateWorldName(name: string): string | null {
   const trimmed = name.trim()
 
-  if (trimmed.length === 0) return 'Ponle un nombre al mundo.'
-  if (trimmed.length > 40) return 'El nombre es demasiado largo (máximo 40 caracteres).'
-  if (/[<>:"/\\|?*]/.test(trimmed)) return 'El nombre no puede contener < > : " / \\ | ? *'
-  if (/[\x00-\x1f]/.test(trimmed)) return 'El nombre contiene caracteres no válidos.'
-  if (/[. ]$/.test(trimmed)) return 'El nombre no puede acabar en punto ni en espacio.'
+  if (trimmed.length === 0) return t('core.mc.world.nameEmpty')
+  if (trimmed.length > 40) return t('core.mc.world.nameTooLong')
+  if (/[<>:"/\\|?*]/.test(trimmed)) return t('core.mc.world.nameChars')
+  if (/[\x00-\x1f]/.test(trimmed)) return t('core.mc.world.nameInvalid')
+  if (/[. ]$/.test(trimmed)) return t('core.mc.world.nameTrailing')
   if (/_(nether|the_end)$/.test(trimmed)) {
-    return 'Ese sufijo está reservado para las dimensiones. Elige otro nombre.'
+    return t('core.mc.world.nameSuffix')
   }
   if (NOT_WORLDS.has(trimmed.toLowerCase())) {
-    return 'Ese nombre lo usa el servidor para otra cosa. Elige otro.'
+    return t('core.mc.world.nameReserved')
   }
 
   const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
-  if (reserved.test(trimmed)) return 'Windows reserva ese nombre. Elige otro.'
+  if (reserved.test(trimmed)) return t('core.mc.world.nameWindows')
 
   return null
 }
@@ -184,7 +185,7 @@ export async function createWorld(id: string, request: CreateWorldRequest): Prom
   if (error) throw new Error(error)
 
   if (await exists(join(serverDir(id), name))) {
-    throw new Error(`Ya existe un mundo llamado "${name}".`)
+    throw new Error(t('core.mc.world.exists', { name: quote(name) }))
   }
 
   const path = propertiesPath(id)
@@ -203,7 +204,7 @@ export async function createWorld(id: string, request: CreateWorldRequest): Prom
 /** Cambia el mundo activo. El servidor debe estar parado. */
 export async function activateWorld(id: string, name: string): Promise<void> {
   if (!(await exists(join(childPath(serverDir(id), name), 'level.dat')))) {
-    throw new Error(`El mundo "${name}" no existe o está incompleto.`)
+    throw new Error(t('core.mc.world.missing', { name: quote(name) }))
   }
 
   const path = propertiesPath(id)
@@ -219,9 +220,7 @@ export async function activateWorld(id: string, name: string): Promise<void> {
 export async function deleteWorld(id: string, name: string): Promise<void> {
   const active = await activeWorldName(id)
   if (name === active) {
-    throw new Error(
-      'No se puede borrar el mundo activo. Activa otro primero y vuelve a intentarlo.'
-    )
+    throw new Error(t('core.mc.world.activeDelete'))
   }
 
   const dir = serverDir(id)
@@ -229,7 +228,7 @@ export async function deleteWorld(id: string, name: string): Promise<void> {
   // `libraries`: solo se borra lo que es un mundo de verdad (§19.36).
   const world = childPath(dir, name)
   if (!(await exists(join(world, 'level.dat')))) {
-    throw new Error(`El mundo "${name}" ya no existe.`)
+    throw new Error(t('core.mc.world.gone', { name: quote(name) }))
   }
 
   await rm(world, { recursive: true, force: true })

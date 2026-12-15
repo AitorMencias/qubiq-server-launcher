@@ -66,7 +66,7 @@ export const shell = {
   'settings.back': 'Volver',
   'settings.language.title': 'Idioma',
   'settings.language.hint':
-    'El de toda la interfaz. Los nombres de los juegos y los términos técnicos (RCON, BepInEx…) no se traducen. Algunos mensajes de error y de instalación todavía salen en español.',
+    'El de toda la app, mensajes de error y de instalación incluidos. Los nombres de los juegos y los términos técnicos (RCON, BepInEx…) no se traducen, y lo que escribe cada servidor en su consola sale tal cual.',
   'settings.language.auto': 'Automático: el de Windows ({name})',
   'settings.mode.title': 'Modo',
   'settings.mode.hint':
@@ -152,6 +152,15 @@ export const shell = {
     'La app instala estos plugins propios, cada uno con su código y su licencia:',
   'settings.about.missingFile':
     'No se encuentra {file} junto a la app. Si es una instalación, vuelve a instalarla; en desarrollo, lo genera «npm run build».',
+
+  'update.available': 'Versión {version} disponible',
+  'update.hint': 'No se instala sola: descárgala desde su página cuando quieras.',
+  'update.see': 'Ver novedades',
+  'update.dismiss': 'No avisar más de esta versión',
+  'settings.about.checkUpdates': 'Avisar cuando haya una versión nueva',
+  'settings.about.checkUpdatesHelp':
+    'Una vez al día, al abrir la app, pregunta a GitHub cuál es la última versión publicada. No descarga ni instala nada: solo avisa.',
+  'settings.about.updateAvailable': 'Hay una versión nueva: {version}.',
 
   'relocation.movingTitle': 'Moviendo los datos de QubiQ',
   'relocation.movingHint':

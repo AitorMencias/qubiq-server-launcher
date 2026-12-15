@@ -9,6 +9,7 @@ import { service } from '../core/service'
 import { dataRoot } from '../core/paths'
 import { listInstances } from '../core/instances/manager'
 import { bundledOfficialPlugins } from '../core/games/minecraft/content/official'
+import { checkAppUpdate, dismissAppUpdate } from '../core/appUpdate'
 import { planRelocation, samePath } from '../core/dataFolder/plan'
 import {
   configDir,
@@ -118,6 +119,11 @@ export function registerAppIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC.aboutOpenNotices, () =>
     openBundled(NOTICES_FILE, join(app.getAppPath(), 'out', NOTICES_FILE))
   )
+
+  ipcMain.handle(IPC.appUpdateCheck, () => checkAppUpdate({ current: app.getVersion() }))
+  ipcMain.handle(IPC.appUpdateDismiss, async (_e, version: unknown) => {
+    if (typeof version === 'string') await dismissAppUpdate(version)
+  })
 
   onRelocation((status: RelocationStatus) => {
     const window = getWindow()

@@ -7,6 +7,7 @@ import { fetchJsonDirect } from '../../net/http'
 import { serverDir } from '../../paths'
 import { extractZip, filesIn, resetStaging } from '../modFiles'
 import { listBranches } from '../../tools/steamcmd'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Oxide y los plugins de uMod: como se amplía Rust.
@@ -72,7 +73,7 @@ interface UmodGame {
 export async function latestOxide(): Promise<OxideRelease> {
   const game = await fetchJsonDirect<UmodGame>(GAME_JSON)
   if (!game.latest_release_version) {
-    throw new Error('uMod no dice cuál es la última versión de Oxide. Inténtalo más tarde.')
+    throw new Error(t('core.rust.oxide.noLatest'))
   }
   return {
     version: game.latest_release_version,
@@ -99,13 +100,11 @@ export function oxideFits(
     return Number(installedBuild) < Number(publicBranch.buildId)
       ? {
           ok: false,
-          reason:
-            'El servidor no está en la última versión de Rust, y Oxide solo sale para la última. ' +
-            'Actualiza antes el servidor desde Configuración → Servidor.'
+          reason: t('core.rust.oxide.notLatestBuild')
         }
       : {
           ok: false,
-          reason: 'Oxide solo se instala sobre la versión de siempre de Rust, no sobre ramas de prueba.'
+          reason: t('core.rust.oxide.onlyPublic')
         }
   }
   const buildAt = (publicBranch.timeBuildUpdated ?? publicBranch.timeUpdated) * 1000
@@ -113,9 +112,7 @@ export function oxideFits(
   if (Number.isFinite(releasedAt) && buildAt > 0 && releasedAt < buildAt) {
     return {
       ok: false,
-      reason:
-        'Todavía no ha salido Oxide para la versión de Rust de este mes. Suele tardar unas horas ' +
-        'tras el parche; mientras tanto el servidor funciona, pero sin plugins.'
+      reason: t('core.rust.oxide.notYet')
     }
   }
   return { ok: true }
@@ -162,16 +159,16 @@ export async function installOxide(
   const staging = await resetStaging(id)
   const zipPath = join(staging, 'Oxide.Rust.zip')
 
-  onProgress?.(`Descargando Oxide ${release.version}`)
+  onProgress?.(t('core.download.versioned', { name: 'Oxide', version: release.version }))
   await download({ url: release.url, destination: zipPath })
 
-  onProgress?.('Descomprimiendo Oxide')
+  onProgress?.(t('core.unzip.named', { name: 'Oxide' }))
   const extracted = join(staging, 'contenido')
   await extractZip(zipPath, extracted)
 
   const entries = await filesIn(extracted)
   if (!entries.includes('RustDedicated_Data/Managed/Oxide.Rust.dll')) {
-    throw new Error('El paquete de Oxide no trae lo que se esperaba. No se ha tocado nada del servidor.')
+    throw new Error(t('core.rust.oxide.badPackage'))
   }
 
   const destino = serverDir(id)
@@ -236,7 +233,7 @@ function toCatalogItem(plugin: UmodPlugin): ModCatalogItem | null {
   return {
     id: plugin.name,
     name: plugin.title ?? plugin.name,
-    author: plugin.author || 'autor desconocido',
+    author: plugin.author || t('core.rust.umod.unknownAuthor'),
     summary: plugin.description ?? '',
     downloads: plugin.downloads ?? 0,
     version: plugin.latest_release_version ?? null,
@@ -246,7 +243,7 @@ function toCatalogItem(plugin: UmodPlugin): ModCatalogItem | null {
     forServer: descargable,
     ...(descargable
       ? {}
-      : { clientOnlyReason: 'uMod no lo reparte directamente: hay que conseguirlo en su página.' })
+      : { clientOnlyReason: t('core.rust.umod.notDirect') })
   }
 }
 
@@ -324,11 +321,11 @@ export interface DownloadedPlugin {
  * ejecutar en el equipo del usuario.
  */
 export async function downloadPlugin(id: string, name: string): Promise<DownloadedPlugin> {
-  if (!/^[\w.]+$/.test(name)) throw new Error(`«${name}» no es un nombre de plugin válido.`)
+  if (!/^[\w.]+$/.test(name)) throw new Error(t('core.rust.umod.badName', { name: quote(name) }))
   const info = await pluginInfo(name)
-  if (!info) throw new Error(`uMod no tiene ningún plugin de Rust que se llame «${name}».`)
+  if (!info) throw new Error(t('core.rust.umod.unknown', { name: quote(name) }))
   if ((info.distribution ?? 'download') !== 'download') {
-    throw new Error(`uMod no reparte «${info.title ?? name}» directamente: hay que conseguirlo en su página.`)
+    throw new Error(t('core.rust.umod.notDirectNamed', { name: quote(info.title ?? name) }))
   }
 
   // Se baja a la carpeta de trabajo y se comprueba ahí, sobre los bytes: solo
@@ -345,9 +342,7 @@ export async function downloadPlugin(id: string, name: string): Promise<Download
     })
   } catch (err) {
     if (err instanceof IntegrityError) {
-      throw new Error(
-        `El fichero de «${info.title ?? name}» no coincide con el que publica uMod. No se ha instalado.`
-      )
+      throw new Error(t('core.rust.umod.hashMismatch', { name: quote(info.title ?? name) }))
     }
     throw err
   }

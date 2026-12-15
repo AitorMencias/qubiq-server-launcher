@@ -1,4 +1,5 @@
 import { fetchJson } from '../../../net/http'
+import { t } from '@shared/i18n'
 
 /**
  * PaperMC (§4.2).
@@ -89,15 +90,12 @@ export async function latestBuild(
   const { data } = await fetchJson<BuildResponse>(url, { ttlMs: 60 * 60 * 1000 })
 
   if (!allowExperimental && !isStable(data.channel)) {
-    throw new Error(
-      `El último build de Paper para ${minecraftVersion} es experimental (${data.channel}). ` +
-        `Elige otra versión o marca la casilla de versión en pruebas al crear el servidor.`
-    )
+    throw new Error(t('core.mc.paper.experimental', { version: minecraftVersion, channel: data.channel }))
   }
 
   const primary = data.downloads['server:default'] ?? Object.values(data.downloads)[0]
   if (!primary) {
-    throw new Error(`Paper no publica descarga de servidor para ${minecraftVersion}.`)
+    throw new Error(t('core.mc.paper.noDownload', { version: minecraftVersion }))
   }
 
   return {

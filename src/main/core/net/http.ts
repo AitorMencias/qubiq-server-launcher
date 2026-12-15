@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { cacheDir, ensureDir } from '../paths'
+import { t } from '@shared/i18n'
 
 /**
  * Acceso HTTP a los catálogos de terceros (§4).
@@ -103,7 +104,7 @@ export async function fetchJsonDirect<T>(url: string, timeoutMs = 20_000): Promi
       signal: controller.signal
     })
     if (!res.ok) {
-      throw new HttpError(`${res.status} ${res.statusText} en ${url}`, res.status, url)
+      throw new HttpError(t('core.http.status', { status: `${res.status} ${res.statusText}`, url }), res.status, url)
     }
     return (await res.json()) as T
   } finally {
@@ -121,7 +122,7 @@ export async function fetchText(url: string, timeoutMs = 20_000): Promise<string
       signal: controller.signal
     })
     if (!res.ok) {
-      throw new HttpError(`${res.status} ${res.statusText} en ${url}`, res.status, url)
+      throw new HttpError(t('core.http.status', { status: `${res.status} ${res.statusText}`, url }), res.status, url)
     }
     return await res.text()
   } finally {
@@ -155,7 +156,7 @@ export async function postForm(
       signal: controller.signal
     })
     if (!res.ok) {
-      throw new HttpError(`${res.status} ${res.statusText} en ${url}`, res.status, url)
+      throw new HttpError(t('core.http.status', { status: `${res.status} ${res.statusText}`, url }), res.status, url)
     }
     return await res.json()
   } finally {

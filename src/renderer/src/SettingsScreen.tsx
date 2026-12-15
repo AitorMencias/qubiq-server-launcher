@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { UiMode } from '@shared/types'
 import { PROJECT, type AboutInfo } from '@shared/about'
+import type { AppUpdate } from '@shared/appUpdate'
 import type {
   DataFolderInfo,
   RelocationPlan,
@@ -8,6 +9,7 @@ import type {
   RelocationWarning
 } from '@shared/dataFolder'
 import { LANGUAGES, languageInfo, type Language } from '@shared/i18n'
+import { CheckRow } from './CheckRow'
 import { D20Loader } from './D20Loader'
 import { RemoteAccessCard } from './RemoteAccessCard'
 import { Rich, formatBytes, formatList, quote, t } from './i18n'
@@ -25,6 +27,11 @@ interface Props {
   language: Language | undefined
   systemLanguage: Language
   onLanguageChange: (language: Language | undefined) => void
+  /** Avisar de versiones nuevas. */
+  checkUpdates: boolean
+  onCheckUpdatesChange: (enabled: boolean) => void
+  /** La versión nueva que hay, si se sabe. */
+  update: AppUpdate | null
   onClose: () => void
 }
 
@@ -44,7 +51,11 @@ export function SettingsScreen(props: Props): React.JSX.Element {
         <ModeCard mode={props.mode} onChange={props.onModeChange} />
         <DataFolderCard />
         <RemoteAccessCard />
-        <AboutCard />
+        <AboutCard
+          checkUpdates={props.checkUpdates}
+          onCheckUpdatesChange={props.onCheckUpdatesChange}
+          update={props.update}
+        />
       </div>
     </>
   )
@@ -54,7 +65,15 @@ export function SettingsScreen(props: Props): React.JSX.Element {
  * Los avisos legales que la GPLv3 (§0 y §5d) pide a una interfaz interactiva:
  * copyright, que no hay garantía, la licencia y dónde está el código.
  */
-function AboutCard(): React.JSX.Element {
+function AboutCard({
+  checkUpdates,
+  onCheckUpdatesChange,
+  update
+}: {
+  checkUpdates: boolean
+  onCheckUpdatesChange: (enabled: boolean) => void
+  update: AppUpdate | null
+}): React.JSX.Element {
   const [info, setInfo] = useState<AboutInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -88,6 +107,23 @@ function AboutCard(): React.JSX.Element {
       </p>
       <p>{PROJECT.copyright}</p>
       <p className="hint">{t('settings.about.free')}</p>
+
+      <div className="about-updates">
+        <CheckRow
+          label={t('settings.about.checkUpdates')}
+          help={t('settings.about.checkUpdatesHelp')}
+          checked={checkUpdates}
+          onChange={onCheckUpdatesChange}
+        />
+        {update && (
+          <div className="alert info about-update">
+            <p>{t('settings.about.updateAvailable', { version: update.version })}</p>
+            <button onClick={() => void open(() => window.qubiq.system.openExternal(update.url))}>
+              {t('update.see')}
+            </button>
+          </div>
+        )}
+      </div>
       <p className="hint">
         {t('settings.about.unofficial')} {PROJECT.minecraftDisclaimer}
       </p>

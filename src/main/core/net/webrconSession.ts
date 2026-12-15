@@ -5,6 +5,7 @@ import {
   webRconUrl,
   type WebRconOptions
 } from './webrcon'
+import { t } from '@shared/i18n'
 
 /**
  * Una conexión WebRCON que se abre una vez y sirve para todo.
@@ -77,7 +78,7 @@ export class WebRconSession {
         } catch {
           // Ya cerrado.
         }
-        reject(new Error('La consola remota del servidor no contesta. ¿Está arrancando todavía?'))
+        reject(new Error(t('core.webrcon.sessionSilent')))
       }, this.options.timeoutMs ?? 5_000)
 
       socket.addEventListener('open', () => {
@@ -93,10 +94,7 @@ export class WebRconSession {
           // ⚠ No se prueba el puerto con una conexión a pelo para saber si es
           // la contraseña: en Rust esa conexión también ocuparía un sitio.
           reject(
-            new Error(
-              'No se pudo abrir la consola remota del servidor. Si acaba de arrancar, espera un ' +
-                'momento; si no, puede que la contraseña ya no sea la suya.'
-            )
+            new Error(t('core.webrcon.sessionOpenFailed'))
           )
           return
         }
@@ -141,7 +139,7 @@ export class WebRconSession {
         identifier,
         pending.parts.length > 0 || pending.quietTimer
           ? undefined
-          : new Error('El servidor ha cerrado la consola remota.')
+          : new Error(t('core.webrcon.sessionClosed'))
       )
     }
   }

@@ -168,6 +168,8 @@ export interface SupervisorHandle {
   readonly isRunning: boolean
   sendCommand(command: string): void
   waitForLog(pattern: RegExp, timeoutMs: number): Promise<boolean>
+  /** Espera a una línea que el `parseLine` del juego marque con `saved`. */
+  waitForSave(timeoutMs: number): Promise<boolean>
 }
 
 export type ProgressFn = (phase: string, progress: number | null, detail?: string) => void

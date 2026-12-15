@@ -1,0 +1,57 @@
+import type { coreFactorio as source } from '../es/coreFactorio'
+import type { Translation } from '../../types'
+
+export const coreFactorio: Translation<typeof source> = {
+  'core.fa.trim.removing': 'Removing what a server doesn’t draw ({size} MB)',
+  'core.fa.map.generating': 'Generating the map',
+  'core.fa.map.failed': 'Factorio didn’t manage to create the map. Check the server log.',
+  'core.fa.log.ready': 'Server ready: you can join now.',
+  'core.fa.log.saving': 'Saving the game…',
+  'core.fa.log.badPassword': '{user} tried to join without the right password.',
+  'core.fa.log.authFailed': '{user} didn’t pass the Factorio account check.',
+  'core.fa.log.refused': '{user}’s connection was refused ({reason}).',
+  'core.fa.log.stopping': 'Stopping the server…',
+  'core.fa.diag.portTitle': 'The port is already in use',
+  'core.fa.diag.portDetail':
+    'Another program is using the server’s port. Change the port in Configuration → Connection or close whatever is using it.',
+  'core.fa.diag.versionTitle': 'The save doesn’t match the installed version',
+  'core.fa.diag.versionDetail':
+    'A save made with a newer version can’t be opened with an older one. Go back to the version you had from Configuration → Version.',
+  'core.fa.diag.lockTitle': 'Another Factorio is already using this folder',
+  'core.fa.diag.lockDetail': 'Close the server that’s running and start it again.',
+  'core.fa.diag.missingTitle': 'This server’s game is missing',
+  'core.fa.diag.missingDetail':
+    'The Factorio this server uses isn’t there. Install it again from Configuration → Server.',
+  'core.fa.diag.cleanTitle': 'The server has shut down',
+  'core.fa.diag.cleanDetail': 'It shut down normally, saving the game.',
+  'core.fa.diag.unknownTitle': 'The server shut down unexpectedly',
+  'core.fa.diag.unknownDetail': 'It ended with code {code}. The last lines of the console usually say why.',
+  'core.fa.passwordShort': 'The password has to be at least {min} characters long.',
+  'core.fa.needSpaceAge': 'You need to say whether the server has Space Age before creating the map.',
+  'core.fa.needFolder': 'You need to say which folder to copy Factorio from.',
+  'core.fa.needAccount': 'You need to say which Steam account to download Factorio with.',
+  'core.fa.unknownFolder': 'It isn’t known which folder to copy Factorio from.',
+  'core.fa.install.copying': 'Copying Factorio from the installation you already have',
+  'core.fa.install.downloading': 'Downloading Factorio from Steam (about 5 GB)',
+  'core.fa.install.preparing': 'Preparing the server',
+  'core.fa.noSpaceAge':
+    'This Steam account doesn’t have Space Age, so the server can’t use it. Create the server without Space Age.',
+  'core.fa.install.trimming': 'Removing what a server doesn’t need',
+  'core.fa.rconSilent': 'The server is running, but it doesn’t answer the console.',
+  'core.fa.notResponding': 'Not responding.',
+  'core.fa.log.saved': 'Game saved.',
+  'core.fa.mods.noRelease': 'The mod {mod} has no published version.',
+  'core.fa.mods.baseIsGame': 'The base mod is the game itself: it can’t be removed.',
+  'core.fa.login.badCredentials': 'factorio.com doesn’t accept that username and password.',
+  'core.fa.login.error': 'factorio.com responded with an error ({status}).',
+  'core.fa.login.noToken': 'factorio.com didn’t return a token.',
+  'core.fa.onlyFactorio': 'This operation only exists for Factorio servers.',
+  'core.fa.autosave.missing': 'The autosave {name} doesn’t exist.',
+  'core.fa.save.inUse': 'That’s the save the server is playing: it can’t be deleted.',
+  'core.fa.mod.whoMissing': 'You need to say who.',
+  'core.fa.mod.notConnected': '{player} isn’t connected.',
+  'core.fa.library.notFactorio':
+    'Factorio isn’t in that folder. It has to be the one containing “bin” and “data” (for example, ...\\steamapps\\common\\Factorio, from app {appId}).',
+  'core.fa.defaultDescription': '{name} server',
+  'core.fa.trim.saved': 'Saved {size} MB',
+}

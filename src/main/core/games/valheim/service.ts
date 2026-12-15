@@ -20,6 +20,7 @@ import { dropStash, pathsSize, removePaths, stashPaths, unstashPaths } from '../
 import { childPath } from '../../paths'
 import { saveDirFor, worldsDirFor, worldSize } from './adapter'
 import * as mods from './mods'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Operaciones exclusivas de Valheim: mundos y listas de moderación.
@@ -85,9 +86,9 @@ function validPlayerId(id: string): boolean {
 export function createValheimService(host: GameHost) {
   async function requireManifest(id: string): Promise<ValheimManifest> {
     const manifest = await host.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
     if (manifest.game !== 'valheim') {
-      throw new Error('Esta operación solo existe para servidores de Valheim.')
+      throw new Error(t('core.vh.onlyValheim'))
     }
     return manifest
   }
@@ -163,18 +164,16 @@ export function createValheimService(host: GameHost) {
      * siguiente arranque, que es cuando decide el terreno a partir del nombre.
      */
     async createWorld(id: string, name: string): Promise<ValheimWorld[]> {
-      host.assertStopped(id, 'crear un mundo')
+      host.assertStopped(id, 'createWorld')
       const manifest = await requireManifest(id)
       const clean = name.trim()
 
       if (!validWorldName(clean)) {
-        throw new Error(
-          'El nombre del mundo solo puede llevar letras, números, espacios, puntos y guiones.'
-        )
+        throw new Error(t('core.vh.worldNameChars'))
       }
       const existing = await readdir(worldsDirFor(id)).catch((): string[] => [])
       if (existing.some((entry) => entry.toLowerCase() === clean.toLowerCase())) {
-        throw new Error(`Ya hay un mundo que se llama «${clean}».`)
+        throw new Error(t('core.vh.world.exists', { name: quote(clean) }))
       }
 
       await host.updateInstance(id, { data: { ...manifest.data, worldName: clean } })
@@ -183,12 +182,12 @@ export function createValheimService(host: GameHost) {
 
     /** Cambia el mundo que cargará el servidor la próxima vez que arranque. */
     async activateWorld(id: string, name: string): Promise<ValheimWorld[]> {
-      host.assertStopped(id, 'cambiar de mundo')
+      host.assertStopped(id, 'switchWorld')
       const manifest = await requireManifest(id)
       if (manifest.data.worldName === name) return this.listWorlds(id)
 
       const worlds = await readdir(worldsDirFor(id)).catch((): string[] => [])
-      if (!worlds.includes(name)) throw new Error(`No existe el mundo «${name}».`)
+      if (!worlds.includes(name)) throw new Error(t('core.vh.world.missing', { name: quote(name) }))
 
       await host.updateInstance(id, { data: { ...manifest.data, worldName: name } })
       return this.listWorlds(id)
@@ -199,12 +198,10 @@ export function createValheimService(host: GameHost) {
      * dejaría la instancia arrancando un mundo nuevo sin que nadie lo pidiera.
      */
     async deleteWorld(id: string, name: string): Promise<ValheimWorld[]> {
-      host.assertStopped(id, 'borrar un mundo')
+      host.assertStopped(id, 'deleteWorld')
       const manifest = await requireManifest(id)
       if (manifest.data.worldName === name) {
-        throw new Error(
-          'No se puede borrar el mundo en el que estáis jugando. Cambia antes a otro.'
-        )
+        throw new Error(t('core.vh.world.deleteActive'))
       }
 
       // Copia de seguridad antes de una operación que no tiene vuelta atrás,
@@ -216,17 +213,15 @@ export function createValheimService(host: GameHost) {
 
     /** Renombrar es mover la carpeta; el juego no guarda el nombre por dentro. */
     async renameWorld(id: string, name: string, newName: string): Promise<ValheimWorld[]> {
-      host.assertStopped(id, 'renombrar un mundo')
+      host.assertStopped(id, 'renameWorld')
       const manifest = await requireManifest(id)
       const clean = newName.trim()
       if (!validWorldName(clean)) {
-        throw new Error(
-          'El nombre del mundo solo puede llevar letras, números, espacios, puntos y guiones.'
-        )
+        throw new Error(t('core.vh.worldNameChars'))
       }
 
       await rename(worldDir(id, name), worldDir(id, clean)).catch((err: NodeJS.ErrnoException) => {
-        if (err.code === 'ENOENT') throw new Error(`No existe el mundo «${name}».`)
+        if (err.code === 'ENOENT') throw new Error(t('core.vh.world.missing', { name: quote(name) }))
         throw err
       })
       if (manifest.data.worldName === name) {
@@ -259,10 +254,7 @@ export function createValheimService(host: GameHost) {
       await requireManifest(id)
       const clean = playerId.trim()
       if (!validPlayerId(clean)) {
-        throw new Error(
-          'Eso no parece un identificador. Valheim va por el ID de Steam (17 dígitos), no por el ' +
-            'nombre del personaje: aparece en la consola cuando esa persona entra.'
-        )
+        throw new Error(t('core.vh.mod.badId'))
       }
 
       const entries = await readList(id, kind)
@@ -315,9 +307,9 @@ export function createValheimService(host: GameHost) {
       onProgress?: (detail: string) => void
     ): Promise<ModInstallResult> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'instalar un mod')
+      host.assertStopped(id, 'installMod')
       if (modsOf(manifest).some((mod) => mod.id === modId)) {
-        throw new Error('Ese mod ya está en este servidor.')
+        throw new Error(t('core.vh.mods.already'))
       }
 
       const plan = await mods.planInstall(modId, {
@@ -330,7 +322,7 @@ export function createValheimService(host: GameHost) {
       // —hay mods que se olvidan— se pone igualmente el último publicado.
       const cargador = plan.loader ?? (await loaderIfMissing(id))
       if (cargador) {
-        onProgress?.('Instalando BepInEx, el cargador de mods')
+        onProgress?.(t('core.vh.mods.installingLoader'))
         await mods.installLoader(id, cargador, onProgress)
         loaderVersion = cargador.version_number
       }
@@ -369,9 +361,9 @@ export function createValheimService(host: GameHost) {
     /** Quita un mod del servidor y del disco. */
     async removeMod(id: string, modId: string): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar un mod')
+      host.assertStopped(id, 'removeMod')
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.vh.mods.notHere'))
 
       await removePaths(id, ref.id, ref.paths)
       const actualizado = await host.updateInstance(id, {
@@ -388,9 +380,9 @@ export function createValheimService(host: GameHost) {
      */
     async setModEnabled(id: string, modId: string, enabled: boolean): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'encender o apagar un mod')
+      host.assertStopped(id, 'toggleMod')
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.vh.mods.notHere'))
 
       if (enabled) await unstashPaths(id, ref.id, ref.paths)
       else await stashPaths(id, ref.id, ref.paths)
@@ -437,7 +429,7 @@ export function createValheimService(host: GameHost) {
       onProgress?: (detail: string) => void
     ): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'actualizar un mod')
+      host.assertStopped(id, 'updateMod')
 
       // Un mod nuevo puede tocar lo que ya está construido en el mundo.
       await host.createBackup(id, `Antes de actualizar ${modId}`, true).catch(() => undefined)
@@ -452,7 +444,7 @@ export function createValheimService(host: GameHost) {
       }
 
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.vh.mods.notHere'))
 
       const info = await mods.latestVersion(modId)
       // Se quita lo anterior antes de poner lo nuevo: un mod que cambia de
@@ -480,9 +472,9 @@ export function createValheimService(host: GameHost) {
      */
     async removeLoader(id: string): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar el cargador de mods')
+      host.assertStopped(id, 'removeLoader')
       if (modsOf(manifest).length > 0) {
-        throw new Error('Quita antes los mods: sin BepInEx no se cargaría ninguno.')
+        throw new Error(t('core.vh.mods.removeModsFirst'))
       }
       await mods.removeLoader(id)
       await dropStash(id, mods.LOADER_ID)
@@ -528,7 +520,7 @@ async function buildView(id: string, manifest: ValheimManifest): Promise<ModsVie
   for (const ref of modsOf(manifest)) {
     const sizeBytes = await pathsSize(id, ref.id, ref.paths, ref.enabled)
     const problem =
-      ref.enabled && sizeBytes === 0 ? 'No está en la carpeta del servidor.' : undefined
+      ref.enabled && sizeBytes === 0 ? t('core.vh.mods.notOnDisk') : undefined
     entries.push({ ...ref, sizeBytes, ...(problem ? { problem } : {}) })
   }
 

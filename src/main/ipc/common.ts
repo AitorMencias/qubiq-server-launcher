@@ -14,6 +14,7 @@ import { JOURNAL_PAGE, type JournalEntry } from '@shared/journal'
 import { IPC, EVENTS, type SystemMemory } from '@shared/ipc'
 import { service } from '../core/service'
 import { instanceDir } from '../core/paths'
+import { t } from '@shared/i18n'
 
 /** Puente IPC común a cualquier juego: instancias, ejecución, copias y red. */
 
@@ -21,9 +22,11 @@ export function registerCommonIpc(getWindow: () => BrowserWindow | null): void {
   // --- Ajustes de la aplicación ---------------------------------------------
 
   ipcMain.handle(IPC.getSettings, async () => service.getSettings())
-  ipcMain.handle(IPC.updateSettings, async (_e, changes: Partial<AppSettings>) =>
-    service.updateSettings(changes)
-  )
+  ipcMain.handle(IPC.updateSettings, async (_e, changes: Partial<AppSettings>) => {
+    // La última consulta de versión nueva la escribe solo el núcleo.
+    const { updateCheck: _ignored, ...allowed } = changes ?? {}
+    return service.updateSettings(allowed)
+  })
 
   // --- Instancias -----------------------------------------------------------
 
@@ -108,10 +111,10 @@ export function registerCommonIpc(getWindow: () => BrowserWindow | null): void {
     try {
       destino = new URL(url)
     } catch {
-      throw new Error('Eso no es una dirección válida.')
+      throw new Error(t('core.openExternal.invalid'))
     }
     if (destino.protocol !== 'https:') {
-      throw new Error('Solo se abren direcciones https.')
+      throw new Error(t('core.openExternal.httpsOnly'))
     }
     await shell.openExternal(destino.toString())
   })

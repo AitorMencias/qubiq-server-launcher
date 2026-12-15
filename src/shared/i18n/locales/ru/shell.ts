@@ -58,7 +58,7 @@ export const shell: Translation<typeof source> = {
   'settings.back': 'Назад',
   'settings.language.title': 'Язык',
   'settings.language.hint':
-    'Язык всего интерфейса. Названия игр и технические термины (RCON, BepInEx…) не переводятся. Некоторые сообщения об ошибках и установке пока выводятся на испанском.',
+    'Язык всего приложения, включая сообщения об ошибках и установке. Названия игр и технические термины (RCON, BepInEx…) не переводятся, а то, что каждый сервер пишет в свою консоль, показывается как есть.',
   'settings.language.auto': 'Автоматически: как в Windows ({name})',
   'settings.mode.title': 'Режим',
   'settings.mode.hint':
@@ -150,6 +150,15 @@ export const shell: Translation<typeof source> = {
     'Приложение устанавливает эти собственные плагины, у каждого свой исходный код и лицензия:',
   'settings.about.missingFile':
     'Файл {file} не найден рядом с приложением. Если это установка — переустановите её; при разработке его создаёт «npm run build».',
+
+  'update.available': 'Доступна версия {version}',
+  'update.hint': 'Сама она не устанавливается: скачайте её со страницы, когда захотите.',
+  'update.see': 'Что нового',
+  'update.dismiss': 'Больше не напоминать об этой версии',
+  'settings.about.checkUpdates': 'Сообщать о выходе новой версии',
+  'settings.about.checkUpdatesHelp':
+    'Раз в день при запуске приложение спрашивает у GitHub, какая версия последняя. Ничего не скачивает и не устанавливает — только сообщает.',
+  'settings.about.updateAvailable': 'Вышла новая версия: {version}.',
 
   'relocation.movingTitle': 'Перенос данных QubiQ',
   'relocation.movingHint':

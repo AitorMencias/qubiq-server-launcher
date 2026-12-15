@@ -29,6 +29,7 @@ import {
   removeWorkshopItem,
   workshopDetails
 } from './mods'
+import { quote, t, type MessageKey } from '@shared/i18n'
 
 /**
  * Operaciones exclusivas de Project Zomboid: ajustes, reglas de la partida y
@@ -64,9 +65,9 @@ const SECRET = new Set(['RCONPassword'])
 export function createZomboidService(host: GameHost) {
   async function requireManifest(id: string): Promise<ZomboidManifest> {
     const manifest = await host.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
     if (manifest.game !== 'zomboid') {
-      throw new Error('Esta operación solo existe para servidores de Project Zomboid.')
+      throw new Error(t('core.pz.onlyZomboid'))
     }
     return manifest
   }
@@ -116,9 +117,7 @@ export function createZomboidService(host: GameHost) {
       await requireManifest(id)
       const raw = await readFile(iniPathFor(id), 'utf8').catch(() => null)
       if (raw === null) {
-        throw new Error(
-          'El servidor todavía no ha escrito su configuración. Arráncalo una vez y vuelve aquí.'
-        )
+        throw new Error(t('core.pz.ini.notWritten'))
       }
 
       const config = parseEditable('properties', raw).config
@@ -127,12 +126,12 @@ export function createZomboidService(host: GameHost) {
         if (SECRET.has(key)) {
           option.value = '(oculta)'
           option.editable = false
-          option.readOnlyReason = 'es la contraseña de la consola remota, que gestiona la app'
+          option.readOnlyReason = t('core.pz.ini.rconPassword')
           continue
         }
         if (MANAGED.has(key)) {
           option.editable = false
-          option.readOnlyReason = 'lo lleva la app y lo reescribe en cada arranque'
+          option.readOnlyReason = t('core.pz.ini.managed')
         }
       }
       return config
@@ -152,10 +151,7 @@ export function createZomboidService(host: GameHost) {
       for (const change of changes) {
         const key = change.path[0]!
         if (MANAGED.has(key) || SECRET.has(key)) {
-          throw new Error(
-            `«${key}» lo lleva la app: cámbialo en Configuración, no aquí, o se perderá en el ` +
-              'siguiente arranque.'
-          )
+          throw new Error(t('core.pz.ini.managedKey', { key: quote(key) }))
         }
       }
 
@@ -166,7 +162,7 @@ export function createZomboidService(host: GameHost) {
           // El servidor contesta «Option : X is now : Y» cuando lo acepta, y
           // dice lo que pasa cuando no.
           if (!/is now/i.test(answer)) {
-            throw new Error(`El servidor no ha aceptado «${key}»: ${answer.trim() || 'sin respuesta'}`)
+            throw new Error(t('core.pz.ini.notAccepted', { key: quote(key), answer: answer.trim() || t('core.pz.ini.noAnswer') }))
           }
         }
         return this.getSettings(id)
@@ -189,16 +185,14 @@ export function createZomboidService(host: GameHost) {
       await requireManifest(id)
       const raw = await readFile(sandboxPathFor(id), 'utf8').catch(() => null)
       if (raw === null) {
-        throw new Error(
-          'El servidor todavía no ha escrito las reglas de la partida. Arráncalo una vez y vuelve aquí.'
-        )
+        throw new Error(t('core.pz.sandbox.notWritten'))
       }
       const config = parseEditable('lua', raw).config
       // La versión del formato la pone el juego: tocarla es pedir problemas.
       for (const option of config.options) {
         if (option.path.length === 1 && /^VERSION$/i.test(option.path[0]!)) {
           option.editable = false
-          option.readOnlyReason = 'es la versión del formato, la pone el juego'
+          option.readOnlyReason = t('core.pz.sandbox.version')
         }
       }
       return config
@@ -206,7 +200,7 @@ export function createZomboidService(host: GameHost) {
 
     async setSandbox(id: string, changes: ConfigChange[]): Promise<EditableConfig> {
       await requireManifest(id)
-      host.assertStopped(id, 'cambiar las reglas de la partida')
+      host.assertStopped(id, 'changeRules')
       if (changes.length === 0) return this.getSandbox(id)
 
       const path = sandboxPathFor(id)
@@ -224,7 +218,7 @@ export function createZomboidService(host: GameHost) {
      */
     async applyPreset(id: string): Promise<EditableConfig> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'cambiar la dificultad')
+      host.assertStopped(id, 'changeDifficulty')
       const preset = presetInfo(manifest.data.preset)
       await host.createBackup(id, `Antes de poner la dificultad ${preset.name}`, true)
       // Con lo que se eligió al crear el servidor encima, igual que entonces:
@@ -302,7 +296,7 @@ export function createZomboidService(host: GameHost) {
 
       if (role === 'banned') {
         const motivo = oneWord(reason)
-        checkAnswer(await rcon(manifest, `banuser ${user}${motivo ? ` -r ${motivo}` : ''}`), 'vetar')
+        checkAnswer(await rcon(manifest, `banuser ${user}${motivo ? ` -r ${motivo}` : ''}`), 'ban')
         host.journal(id, { kind: 'moderation', action: 'ban', player: user, ...(motivo ? { reason: motivo } : {}) })
       } else {
         // Quien estuviera vetado tiene que dejar de estarlo antes de que un
@@ -311,7 +305,7 @@ export function createZomboidService(host: GameHost) {
         await rcon(manifest, `unbanuser ${user}`).catch(() => undefined)
         checkAnswer(
           await rcon(manifest, `setaccesslevel ${user} ${role}`),
-          'cambiar el nivel de acceso'
+          'setRole'
         )
         host.journal(id, {
           kind: 'moderation',
@@ -331,9 +325,9 @@ export function createZomboidService(host: GameHost) {
       const answer = await rcon(manifest, `kickuser ${user}${motivo ? ` -r ${motivo}` : ''}`)
       // Lo que contesta cuando esa persona no está dentro.
       if (/doesn't exist|no existe|not found/i.test(answer)) {
-        throw new Error(`${username} no está conectado.`)
+        throw new Error(t('core.pz.notConnected', { player: username }))
       }
-      checkAnswer(answer, 'expulsar')
+      checkAnswer(answer, 'kick')
       host.journal(id, { kind: 'moderation', action: 'kick', player: user, ...(motivo ? { reason: motivo } : {}) })
     },
 
@@ -349,18 +343,18 @@ export function createZomboidService(host: GameHost) {
       await requireLive(manifest)
       const user = username.trim()
       if (user.length === 0 || password.trim().length === 0) {
-        throw new Error('Hacen falta el nombre de usuario y su contraseña.')
+        throw new Error(t('core.pz.account.needBoth'))
       }
       // Ni el nombre ni la contraseña pueden llevar espacios: el servidor parte
       // la orden por ellos y **entrecomillar no vale** (con comillas contesta
       // «This user can't be banned», comprobado).
-      if (/\s/.test(user)) throw new Error('El nombre de usuario no puede llevar espacios.')
+      if (/\s/.test(user)) throw new Error(t('core.pz.account.nameSpaces'))
       if (/\s|"/.test(password.trim())) {
-        throw new Error('La contraseña no puede llevar espacios ni comillas.')
+        throw new Error(t('core.pz.account.passwordChars'))
       }
       const answer = await rcon(manifest, `adduser ${user} ${password.trim()}`)
-      if (/already|ya existe/i.test(answer)) throw new Error(`Ya hay una cuenta «${user}».`)
-      checkAnswer(answer, 'crear la cuenta')
+      if (/already|ya existe/i.test(answer)) throw new Error(t('core.pz.account.exists', { name: quote(user) }))
+      checkAnswer(answer, 'addAccount')
       return this.listAccounts(id)
     },
 
@@ -368,13 +362,13 @@ export function createZomboidService(host: GameHost) {
     async setPassword(id: string, username: string, password: string): Promise<void> {
       const manifest = await requireManifest(id)
       await requireLive(manifest)
-      if (password.trim().length === 0) throw new Error('La contraseña no puede quedar vacía.')
+      if (password.trim().length === 0) throw new Error(t('core.pz.account.passwordEmpty'))
       if (/\s|"/.test(password.trim())) {
-        throw new Error('La contraseña no puede llevar espacios ni comillas.')
+        throw new Error(t('core.pz.account.passwordChars'))
       }
       checkAnswer(
         await rcon(manifest, `setpassword ${plainName(username)} ${password.trim()}`),
-        'cambiar la contraseña'
+        'setPassword'
       )
     },
 
@@ -428,21 +422,19 @@ export function createZomboidService(host: GameHost) {
       onProgress?: (detail: string) => void
     ): Promise<ZomboidModEntry[]> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'añadir un mod')
+      host.assertStopped(id, 'addMod')
 
       const workshopId = workshopIdFrom(text)
       if (!workshopId) {
-        throw new Error(
-          'Eso no es un mod del taller. Pega su enlace (el de la barra del navegador) o su número.'
-        )
+        throw new Error(t('core.pz.mods.badLink'))
       }
       if (modsOf(manifest).some((mod) => mod.workshopId === workshopId)) {
-        throw new Error('Ese mod ya está en este servidor.')
+        throw new Error(t('core.pz.mods.already'))
       }
 
       const [details] = await workshopDetails([workshopId])
       if (details && details.appId !== 0 && details.appId !== ZOMBOID_WORKSHOP_APP_ID) {
-        throw new Error('Ese objeto del taller es de otro juego, no de Project Zomboid.')
+        throw new Error(t('core.pz.mods.otherGame'))
       }
 
       const folders = await installWorkshopItem(id, workshopId, onProgress)
@@ -463,9 +455,9 @@ export function createZomboidService(host: GameHost) {
     /** Quita un mod: del disco y de la lista. */
     async removeMod(id: string, workshopId: string): Promise<ZomboidModEntry[]> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar un mod')
+      host.assertStopped(id, 'removeMod')
       const ref = modsOf(manifest).find((mod) => mod.workshopId === workshopId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.pz.mods.notHere'))
 
       await removeWorkshopItem(id, ref.folders)
       await host.updateInstance(id, {
@@ -489,7 +481,7 @@ export function createZomboidService(host: GameHost) {
       enabled: boolean
     ): Promise<ZomboidModEntry[]> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'encender o apagar un mod')
+      host.assertStopped(id, 'toggleMod')
       const mods = modsOf(manifest).map((mod) =>
         mod.workshopId === workshopId ? { ...mod, enabled } : mod
       )
@@ -505,10 +497,10 @@ export function createZomboidService(host: GameHost) {
      */
     async moveMod(id: string, workshopId: string, delta: number): Promise<ZomboidModEntry[]> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'cambiar el orden de los mods')
+      host.assertStopped(id, 'reorderMods')
       const mods = [...modsOf(manifest)]
       const desde = mods.findIndex((mod) => mod.workshopId === workshopId)
-      if (desde === -1) throw new Error('Ese mod no está en este servidor.')
+      if (desde === -1) throw new Error(t('core.pz.mods.notHere'))
       const hasta = Math.min(Math.max(desde + delta, 0), mods.length - 1)
       if (hasta === desde) return this.listMods(id)
 
@@ -545,9 +537,9 @@ export function createZomboidService(host: GameHost) {
       onProgress?: (detail: string) => void
     ): Promise<ZomboidModEntry[]> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'actualizar un mod')
+      host.assertStopped(id, 'updateMod')
       const ref = modsOf(manifest).find((mod) => mod.workshopId === workshopId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.pz.mods.notHere'))
 
       // Actualizar un mod puede romper una partida que ya lo usaba.
       await host.createBackup(id, `Antes de actualizar ${ref.title}`, true)
@@ -578,10 +570,7 @@ async function requireLive(manifest: ZomboidManifest): Promise<void> {
   try {
     await rcon(manifest, 'players')
   } catch {
-    throw new Error(
-      'Hay que tener el servidor arrancado: en Zomboid las cuentas viven en la base de datos del ' +
-        'propio servidor y solo él puede tocarlas.'
-    )
+    throw new Error(t('core.pz.needRunning'))
   }
 }
 
@@ -596,7 +585,7 @@ async function requireLive(manifest: ZomboidManifest): Promise<void> {
  */
 function plainName(username: string): string {
   const user = username.trim().replace(/["\s]/g, '')
-  if (user.length === 0) throw new Error('Hay que decir a quién.')
+  if (user.length === 0) throw new Error(t('core.pz.whoMissing'))
   return user
 }
 
@@ -617,14 +606,22 @@ function oneWord(reason?: string): string {
  * del comando** y se queda tan ancho. Sin esto, la app diría que ha vetado a
  * alguien que sigue jugando.
  */
-function checkAnswer(answer: string, action: string): void {
+function checkAnswer(answer: string, order: RconOrder): void {
   if (/Usa \/|Utilice:|Uso: |Usage:/i.test(answer)) {
-    throw new Error(
-      `El servidor no ha entendido la orden de ${action}, así que no ha hecho nada. ` +
-        `Contestó: ${answer.trim().slice(0, 160)}`
-    )
+    throw new Error(t(ORDER_NOT_UNDERSTOOD[order], { answer: answer.trim().slice(0, 160) }))
   }
 }
+
+/** Cada orden con su frase entera: montarla con un trozo no se puede traducir. */
+const ORDER_NOT_UNDERSTOOD = {
+  ban: 'core.pz.order.ban',
+  setRole: 'core.pz.order.setRole',
+  kick: 'core.pz.order.kick',
+  addAccount: 'core.pz.order.addAccount',
+  setPassword: 'core.pz.order.setPassword'
+} as const satisfies Record<string, MessageKey>
+
+type RconOrder = keyof typeof ORDER_NOT_UNDERSTOOD
 
 /** Los niveles que no conocemos se tratan como jugador normal, no se inventan. */
 function normalizeRole(raw: unknown): ZomboidRole {

@@ -21,6 +21,16 @@ oficiales. A estos servicios solo les llega la petición del fichero:
 | SteamCMD y los servidores de Satisfactory, Valheim, Project Zomboid, Enshrouded y Rust | Valve (`steamcdn-a.akamaihd.net` y la red de Steam). Se entra de forma **anónima** |
 | Componentes de Visual C++ que piden algunos servidores | Microsoft (`aka.ms`) |
 
+## Aviso de versión nueva
+
+Al abrir la app, **como mucho una vez al día**, se pregunta a GitHub (`api.github.com`) cuál es la
+última versión publicada de QubiQ. Le llega la petición, sin nada tuyo: ni la versión que tienes
+ni ningún identificador. Si hay una más nueva, la app te lo dice con un botón que abre su página en
+tu navegador; **no descarga ni instala nada**.
+
+Se desactiva en *Configuración de la app → Acerca de*, casilla «Avisar cuando haya una versión
+nueva». Desactivada, no se hace ninguna consulta.
+
 ## Mods y plugins
 
 Solo cuando los buscas o instalas desde la app. Les llega lo que buscas y lo que descargas:
@@ -93,7 +103,8 @@ Está **desactivado de serie**. Si lo activas:
 ## Lo que no hace
 
 - No sube tus mundos, configuraciones, copias de seguridad ni registros a ningún sitio.
-- No se actualiza sola ni comprueba si hay versiones nuevas de la app.
+- No se actualiza sola: como mucho avisa de que hay una versión nueva (ver arriba), y la
+  descargas tú cuando quieras.
 - No incluye anuncios ni rastreadores.
 
 Si encuentras alguna conexión que no esté en esta lista, es un fallo: avísanos en un

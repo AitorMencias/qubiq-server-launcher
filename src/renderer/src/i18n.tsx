@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { split, t, type MessageKey, type Vars } from '@shared/i18n'
+import { split, type MessageKey, type Vars } from '@shared/i18n'
 
 /**
  * Lo que la interfaz necesita de los idiomas además de `t()`.
@@ -12,6 +12,7 @@ import { split, t, type MessageKey, type Vars } from '@shared/i18n'
 
 export {
   t,
+  quote,
   formatBytes,
   formatDate,
   formatDateOnly,
@@ -47,11 +48,6 @@ export function Rich({
       )}
     </>
   )
-}
-
-/** Un nombre dentro de una frase, con las comillas del idioma: «Mi servidor» / “My server”. */
-export function quote(text: string): string {
-  return t('common.quoted', { text })
 }
 
 /** Pone el idioma en `<html lang>`: elige la tipografía de cada escritura (ver styles.css). */

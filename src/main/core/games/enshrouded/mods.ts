@@ -4,6 +4,7 @@ import { download } from '../../net/downloader'
 import { fetchJsonDirect } from '../../net/http'
 import { serverDir } from '../../paths'
 import { extractZip, filesIn, resetStaging } from '../modFiles'
+import { t } from '@shared/i18n'
 
 /**
  * Mods de Enshrouded: Shroudtopia de cargador, y los mods los trae el usuario.
@@ -72,9 +73,7 @@ export async function latestLoader(): Promise<LoaderRelease> {
   const release = await fetchJsonDirect<GithubRelease>(RELEASES_API)
   const asset = (release.assets ?? []).find((a) => (a.name ?? '').toLowerCase().endsWith('.zip'))
   if (!asset?.browser_download_url) {
-    throw new Error(
-      'La última publicación de Shroudtopia no trae el paquete con los ficheros. Inténtalo más tarde.'
-    )
+    throw new Error(t('core.en.loader.noAsset'))
   }
   return {
     version: (release.tag_name ?? '').replace(/^v/, '') || 'desconocida',
@@ -121,18 +120,16 @@ export async function installLoader(
   const staging = await resetStaging(id)
   const zipPath = join(staging, 'shroudtopia.zip')
 
-  onProgress?.(`Descargando ${LOADER_NAME} ${release.version}`)
+  onProgress?.(t('core.download.versioned', { name: LOADER_NAME, version: release.version }))
   await download({ url: release.url, destination: zipPath })
 
-  onProgress?.('Descomprimiendo el cargador')
+  onProgress?.(t('core.en.loader.unzipping'))
   const extracted = join(staging, 'contenido')
   await extractZip(zipPath, extracted)
 
   const entries = await filesIn(extracted)
   if (!entries.some((e) => e.toLowerCase() === 'shroudtopia.dll')) {
-    throw new Error(
-      'El paquete de Shroudtopia no trae el cargador donde se esperaba. No se ha tocado nada del servidor.'
-    )
+    throw new Error(t('core.en.loader.badPackage'))
   }
 
   const destino = serverDir(id)
@@ -192,9 +189,7 @@ export interface StagedMod {
 export async function stageModFile(id: string, filePath: string): Promise<StagedMod> {
   const extension = extname(filePath).toLowerCase()
   if (!ACCEPTED_EXTENSIONS.includes(extension)) {
-    throw new Error(
-      'Un mod de Enshrouded es un fichero .dll, o un .zip que lo lleve dentro. Eso no es ninguna de las dos cosas.'
-    )
+    throw new Error(t('core.en.mod.badFile'))
   }
 
   const staging = await resetStaging(id)
@@ -210,9 +205,7 @@ export async function stageModFile(id: string, filePath: string): Promise<Staged
   const files = await filesIn(root)
   const dll = files.find((f) => f.toLowerCase().endsWith('.dll'))
   if (!dll) {
-    throw new Error(
-      'Ese paquete no trae ningún .dll, que es lo que carga Shroudtopia. Comprueba que es un mod de servidor y no de otra cosa.'
-    )
+    throw new Error(t('core.en.mod.noDll'))
   }
 
   // El `mod.json` es opcional: los mods que lo traen declaran su identificador
@@ -221,7 +214,7 @@ export async function stageModFile(id: string, filePath: string): Promise<Staged
   const info = files.find((f) => f.toLowerCase().endsWith('mod.json'))
   let modId = basename(dll, extname(dll))
   let name = modId
-  let version = 'sin versión'
+  let version = t('core.en.mod.noVersion')
 
   if (info) {
     try {

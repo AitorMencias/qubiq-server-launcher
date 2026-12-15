@@ -43,6 +43,7 @@ import {
   type RemoteConfig,
   type StoredDevice
 } from './store'
+import { t } from '@shared/i18n'
 
 /**
  * Control remoto por órdenes (§19.31): lo que une el servidor HTTPS, los
@@ -196,7 +197,7 @@ export class RemoteAccess extends EventEmitter {
 
   setPort(port: number): Promise<RemoteStatus> {
     return this.change(async (config) => {
-      if (!validPort(port)) throw new Error('El puerto tiene que estar entre 1024 y 65535.')
+      if (!validPort(port)) throw new Error(t('core.remote.portRange'))
       if (port === config.port) return
       config.port = port
       await writeConfig(config)
@@ -232,7 +233,7 @@ export class RemoteAccess extends EventEmitter {
   updateDevice(id: string, permissions: RemotePermissions): Promise<RemoteStatus> {
     return this.change(async (config) => {
       const device = config.devices.find((d) => d.id === id)
-      if (!device) throw new Error('Ese dispositivo ya no está emparejado.')
+      if (!device) throw new Error(t('core.remote.deviceGone'))
       device.permissions = cleanPermissions(permissions)
       await writeConfig(config)
     })

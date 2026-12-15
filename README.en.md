@@ -99,9 +99,11 @@ When a game doesn't allow something, the app tells you instead of hiding it.
   its own permissions. Off by default. You can also manage **another QubiQ**'s servers from here,
   with the same limits.
 - **Ten languages.** Spanish, English, Russian, German, Italian, French, Portuguese, Chinese, Hindi
-  and Japanese. It starts in your Windows language and can be changed in *App settings*. Some error
-  messages are still only in Spanish.
+  and Japanese, error and installation messages included. It starts in your Windows language and
+  can be changed in *App settings*.
 - **Movable data folder.** It can be moved to another drive from *App settings*.
+- **New version notice.** When one is published, the app tells you, with a link to its page. It
+  doesn’t download or install anything by itself, and the notice can be turned off.
 
 ---
 
@@ -112,8 +114,9 @@ installation folder**: uninstalling the app doesn't delete your worlds. They can
 folder from *App settings → Data folder*.
 
 **The app sends no telemetry or usage statistics.** It only connects to the internet when needed
-(downloading a server, searching for mods, checking whether people can join from outside…), and it
-warns you about the games that advertise the server in a public list. Every connection is listed,
+(downloading a server, searching for mods, checking whether people can join from outside…) and, once
+a day, to see whether there's a new version of the app (it can be turned off; nothing installs by
+itself). It warns you about the games that advertise the server in a public list. Every connection is listed,
 in Spanish, in [PRIVACIDAD.md](PRIVACIDAD.md).
 
 ---

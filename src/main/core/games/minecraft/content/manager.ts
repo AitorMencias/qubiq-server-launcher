@@ -3,6 +3,7 @@ import { readdir, stat, rm, rename } from 'node:fs/promises'
 import type { ContentInfo, ContentItem, Distribution } from '@shared/games/minecraft/types'
 import { contentKindFor } from '@shared/games/minecraft/types'
 import { serverDir, ensureDir } from '../../../paths'
+import { t } from '@shared/i18n'
 
 /**
  * Plugins y mods (§4.8).
@@ -85,7 +86,7 @@ export async function listContent(
 /** Comprueba que el nombre no se sale de la carpeta de contenido. */
 export function assertSafeName(fileName: string): void {
   if (fileName.includes('/') || fileName.includes('\\') || fileName.includes('..')) {
-    throw new Error('Nombre de fichero no válido.')
+    throw new Error(t('core.mc.content.badFileName'))
   }
 }
 
@@ -102,7 +103,7 @@ export async function setEnabled(
 ): Promise<ContentInfo> {
   assertSafeName(fileName)
   const folder = folderNameFor(distribution)
-  if (!folder) throw new Error('Este tipo de servidor no admite plugins ni mods.')
+  if (!folder) throw new Error(t('core.mc.content.unsupported'))
 
   const path = join(serverDir(id), folder)
   const isDisabled = fileName.toLowerCase().endsWith(`.jar${DISABLED_SUFFIX}`)
@@ -124,7 +125,7 @@ export async function removeContent(
 ): Promise<ContentInfo> {
   assertSafeName(fileName)
   const folder = folderNameFor(distribution)
-  if (!folder) throw new Error('Este tipo de servidor no admite plugins ni mods.')
+  if (!folder) throw new Error(t('core.mc.content.unsupported'))
 
   await rm(join(serverDir(id), folder, fileName), { force: true })
   return listContent(id, distribution)

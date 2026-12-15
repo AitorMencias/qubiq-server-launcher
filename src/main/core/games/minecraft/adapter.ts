@@ -17,6 +17,7 @@ import { serverListPing, checkFromInternet } from './ping'
 import { describeStartFile, inspectFolder } from './custom/inspect'
 import { moveServerFolder } from './custom/move'
 import { customLaunch } from './custom/launch'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Minecraft como juego del núcleo.
@@ -82,14 +83,13 @@ async function installCustom(
         onProgress(
           'move',
           1,
-          `El servidor ya está en QubiQ, pero no se pudo borrar todo lo de ${custom.importFrom}. ` +
-            'Ya no hace falta: bórralo cuando quieras.'
+          t('core.mc.import.leftovers', { path: custom.importFrom })
         )
       }
     }
   }
 
-  onProgress('java', null, `Comprobando Java ${manifest.data.javaMajor}`)
+  onProgress('java', null, t('core.mc.java.checking', { major: manifest.data.javaMajor }))
   await java.ensureJava(manifest.data.javaMajor, (phase, value, detail) => {
     onProgress(phase === 'download' ? 'java-download' : 'java-extract', value, detail)
   })
@@ -206,7 +206,7 @@ export const minecraftAdapter: GameAdapter<MinecraftManifest, MinecraftCreateReq
     if (manifest.data.custom) return installCustom(manifest, onProgress)
 
     // 1. Java. El usuario nunca lo instala a mano (§4.7).
-    onProgress('java', null, `Comprobando Java ${manifest.data.javaMajor}`)
+    onProgress('java', null, t('core.mc.java.checking', { major: manifest.data.javaMajor }))
     await java.ensureJava(manifest.data.javaMajor, (phase, value, detail) => {
       onProgress(phase === 'download' ? 'java-download' : 'java-extract', value, detail)
     })
@@ -274,16 +274,13 @@ export const minecraftAdapter: GameAdapter<MinecraftManifest, MinecraftCreateReq
 
   async prepareVersionChange(manifest, versionId) {
     if (manifest.data.custom) {
-      throw new Error(
-        'Un servidor a medida no cambia de versión desde la app: lo que hay en su carpeta lo ' +
-          'decide su modpack o su instalador.'
-      )
+      throw new Error(t('core.mc.custom.noVersionChange'))
     }
     const list = await catalog.versionsFor(manifest.data.distribution)
     const target = list.find((v) => v.minecraftVersion === versionId)
     if (!target) {
       const tipo = DISTRIBUTION_LABELS[manifest.data.distribution].name
-      throw new Error(`«${tipo}» no publica servidor para la versión ${versionId}.`)
+      throw new Error(t('core.mc.version.noServer', { type: quote(tipo), version: versionId }))
     }
 
     return {
@@ -312,10 +309,7 @@ export const minecraftAdapter: GameAdapter<MinecraftManifest, MinecraftCreateReq
     const custom = manifest.data.custom
     if (custom) {
       if (custom.importFrom && (await readdir(serverDir(manifest.id)).catch(() => [])).length === 0) {
-        throw new Error(
-          'Este servidor no se terminó de traer, y su carpeta sigue donde estaba. Bórralo y ' +
-            'vuelve a añadirlo (en modo avanzado también se puede reintentar con «Reinstalar servidor»).'
-        )
+        throw new Error(t('core.mc.import.incomplete'))
       }
       const runtime = await java.ensureJava(manifest.data.javaMajor)
       return customLaunch(serverDir(manifest.id), custom, runtime.javaPath, manifest.data.memoryMb)

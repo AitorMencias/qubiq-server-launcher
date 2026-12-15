@@ -7,6 +7,7 @@ import {
   type EditableDocument,
   type ListLayout
 } from './common'
+import { quote, t } from '@shared/i18n'
 
 /**
  * JSON y JSON5 de mods (sobre todo de Fabric), editados en su sitio.
@@ -40,7 +41,7 @@ export function parseJson(content: string): EditableDocument {
 
   const fail = (what: string): never => {
     const line = content.slice(0, pos).split('\n').length
-    throw new Error(`El fichero no es un JSON válido (línea ${line}: ${what}).`)
+    throw new Error(t('core.config.json.invalid', { line, what }))
   }
 
   /** Salta blancos y comentarios; devuelve los comentarios que ha pasado. */
@@ -65,7 +66,7 @@ export function parseJson(content: string): EditableDocument {
       }
       if (content.startsWith('/*', pos)) {
         const end = content.indexOf('*/', pos + 2)
-        if (end === -1) fail('comentario sin cerrar')
+        if (end === -1) fail(t('core.config.json.unclosedComment'))
         for (const line of content.slice(pos, end + 2).split(/\r?\n/)) comments.push(line.replace(/\*\/\s*$/, ''))
         pos = end + 2
         continue
@@ -104,14 +105,14 @@ export function parseJson(content: string): EditableDocument {
       value += c
       pos++
     }
-    return fail('texto sin cerrar')
+    return fail(t('core.config.json.unclosedText'))
   }
 
   function readKey(): string {
     const c = content[pos]
     if (c === '"' || c === "'") return readString()
     const m = /^[A-Za-z_$][\w$-]*/.exec(content.slice(pos, pos + 256))
-    if (!m) fail('se esperaba el nombre de una clave')
+    if (!m) fail(t('core.config.json.expectedKey'))
     pos += m![0].length
     return m![0]
   }
@@ -152,13 +153,13 @@ export function parseJson(content: string): EditableDocument {
         }
         const key = readKey()
         skip()
-        if (content[pos] !== ':') fail(`faltan los dos puntos después de «${key}»`)
+        if (content[pos] !== ':') fail(t('core.config.json.missingColon', { key: quote(key) }))
         pos++
         skip()
         readValue([...path, key], describe(comments, COMMENT))
         skip()
         if (content[pos] === ',') pos++
-        else if (content[pos] !== '}') fail('falta una coma o el cierre de un grupo')
+        else if (content[pos] !== '}') fail(t('core.config.json.missingCommaGroup'))
       }
     }
 
@@ -184,26 +185,26 @@ export function parseJson(content: string): EditableDocument {
           readValue([...path, `#${index}`], null)
         } else {
           const s = readScalar()
-          if (!s) fail('valor no válido dentro de una lista')
+          if (!s) fail(t('core.config.json.badListValue'))
           scalars.push(s!)
         }
         index++
         if (skip().length > 0) commented = true
         if (content[pos] === ',') pos++
-        else if (content[pos] !== ']') fail('falta una coma o el cierre de una lista')
+        else if (content[pos] !== ']') fail(t('core.config.json.missingCommaList'))
       }
       if (compound) return // Sus partes se han recogido una a una.
 
       const kinds = new Set(scalars.map((s) => (s.type === 'integer' || s.type === 'number' ? 'number' : s.type)))
       const kind = [...kinds][0] ?? 'text'
       const problem = commented
-        ? 'tiene comentarios entre sus elementos'
+        ? t('core.config.ro.commentedList')
         : kinds.size > 1
-          ? 'mezcla distintos tipos de valores'
+          ? t('core.config.ro.mixedList')
           : kind === 'text' && scalars.some((s) => !s.quoted)
-            ? 'tiene un formato que no se reconoce'
+            ? t('core.config.ro.unknownFormat')
             : kind === 'boolean' || kind === 'null'
-              ? 'es una lista de sí o no'
+              ? t('core.config.ro.boolList')
               : null
       records.push({
         option: {
@@ -225,7 +226,7 @@ export function parseJson(content: string): EditableDocument {
     }
 
     const s = readScalar()
-    if (!s) fail('se esperaba un valor')
+    if (!s) fail(t('core.config.json.expectedValue'))
     const scalar = s!
     const unknown = scalar.type === 'text' && !scalar.quoted
     const option: ConfigOption =
@@ -235,7 +236,7 @@ export function parseJson(content: string): EditableDocument {
             type: 'text',
             value: '',
             editable: false,
-            readOnlyReason: 'está vacío (null) y no se sabe qué tipo de valor espera',
+            readOnlyReason: t('core.config.ro.nullValue'),
             description
           }
         : {
@@ -243,7 +244,7 @@ export function parseJson(content: string): EditableDocument {
             type: scalar.type,
             value: scalar.value,
             editable: !unknown,
-            readOnlyReason: unknown ? 'tiene un formato que no se reconoce' : undefined,
+            readOnlyReason: unknown ? t('core.config.ro.unknownFormat') : undefined,
             description
           }
     records.push({ option, start, end: pos })
@@ -303,10 +304,10 @@ export function parseJson(content: string): EditableDocument {
   }
 
   const header = skip()
-  if (pos >= content.length) fail('el fichero está vacío')
+  if (pos >= content.length) fail(t('core.config.json.empty'))
   readValue([], describe(header, COMMENT))
   skip()
-  if (pos < content.length) fail('sobra texto al final')
+  if (pos < content.length) fail(t('core.config.json.trailing'))
 
   return {
     config: { format: 'json', options: records.map((r) => r.option), sections },
@@ -351,7 +352,7 @@ function format(record: JsonRecord, value: unknown): string {
       if (record.itemKind === 'number') {
         const bad = items.find((v) => !Number.isFinite(Number(v)))
         if (bad !== undefined) {
-          throw new Error(`«${option.path.join('.')}» solo admite números, y «${bad}» no lo es.`)
+          throw new Error(t('core.config.numbersOnly', { name: quote(option.path.join('.')), value: quote(bad) }))
         }
         return layoutList(
           items.map((v) => formatNumber(Number(v), record.itemDecimal ?? false)),

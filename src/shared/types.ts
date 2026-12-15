@@ -11,6 +11,7 @@ import type { ZomboidCreateOptions, ZomboidData } from './games/zomboid/types'
 import type { EnshroudedCreateOptions, EnshroudedData } from './games/enshrouded/types'
 import type { RustCreateOptions, RustData } from './games/rust/types'
 import type { Language } from './i18n'
+import type { AppUpdateCheck } from './appUpdate'
 
 /**
  * Nivel de detalle de la interfaz.
@@ -29,6 +30,10 @@ export interface AppSettings {
    * así, quien cambia el idioma de Windows ve la app en el nuevo.
    */
   language?: Language
+  /** Avisar cuando se publica una versión nueva. Sin él, sí (`false` para no). */
+  checkUpdates?: boolean
+  /** La última consulta de versión nueva. Lo escribe el núcleo, no la interfaz. */
+  updateCheck?: AppUpdateCheck
 }
 
 export interface BackupSettings {

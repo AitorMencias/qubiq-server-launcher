@@ -15,6 +15,7 @@ import { formatForFile, parseEditable } from '../../../formats/editable'
 import { assertSafeName, folderNameFor } from './manager'
 import { readJarEntries } from './jar'
 import { activeWorldName } from '../worlds/manager'
+import { t } from '@shared/i18n'
 
 /**
  * Configuración de los plugins y mods que ha puesto el usuario (§19.20).
@@ -129,7 +130,7 @@ export async function listConfigFiles(
   assertSafeName(fileName)
   const kind = contentKindFor(distribution)
   const folder = folderNameFor(distribution)
-  if (!kind || !folder) throw new Error('Este tipo de servidor no admite plugins ni mods.')
+  if (!kind || !folder) throw new Error(t('core.mc.content.unsupported'))
 
   const root = serverDir(id)
   const identity = await identifyJar(join(root, folder, fileName), fileName)
@@ -165,8 +166,8 @@ export async function listConfigFiles(
   // Forge: lo del servidor, por mundo, y su plantilla para los mundos nuevos.
   const world = await activeWorldName(id).catch(() => null)
   const perWorld: [string, string][] = []
-  if (world) perWorld.push([`${world}/serverconfig`, `Ajustes de este mundo (${world})`])
-  perWorld.push(['defaultconfigs', 'Plantilla que copian los mundos nuevos'])
+  if (world) perWorld.push([`${world}/serverconfig`, t('core.mc.content.worldConfig', { world })])
+  perWorld.push(['defaultconfigs', t('core.mc.content.defaultConfigs')])
   for (const [dir, note] of perWorld) {
     for (const entry of await safeReaddir(join(root, dir))) {
       if (matches(entry) && CONFIG_EXTENSIONS.test(entry)) {
@@ -198,7 +199,7 @@ async function describeFile(root: string, rel: string): Promise<ContentConfigFil
   const { size } = await stat(join(root, rel))
   const format = formatForFile(rel)
   if (format && size > MAX_EDITABLE) {
-    return { path: rel, format: null, sizeBytes: size, note: 'Demasiado grande para editarlo aquí' }
+    return { path: rel, format: null, sizeBytes: size, note: t('core.mc.content.tooBigNote') }
   }
   return { path: rel, format, sizeBytes: size }
 }
@@ -242,13 +243,13 @@ export function resolveConfigPath(id: string, rel: string, opts: { folder?: bool
   const clean = normalize(rel.replace(/\//g, sep))
   const parts = clean.split(sep)
   if (isAbsolute(clean) || parts.includes('..') || parts.some((p) => p === '')) {
-    throw new Error('Ruta de configuración no válida.')
+    throw new Error(t('core.mc.content.badPath'))
   }
   const root = ['plugins', 'config', 'defaultconfigs'].includes(parts[0]!.toLowerCase())
   const allowed = root || parts[1]?.toLowerCase() === 'serverconfig'
   // La carpeta `config` a secas solo se deja abrir; leer o escribir, nunca.
   const tooShort = parts.length < 2 && !(opts.folder && root)
-  if (!allowed || tooShort) throw new Error('Ese fichero no es de un plugin ni de un mod.')
+  if (!allowed || tooShort) throw new Error(t('core.mc.content.notContent'))
   return join(serverDir(id), clean)
 }
 
@@ -259,10 +260,10 @@ function hashOf(content: Buffer): string {
 export async function readConfig(id: string, rel: string): Promise<ContentConfigDocument> {
   const path = resolveConfigPath(id, rel)
   const format = formatForFile(path)
-  if (!format) throw new Error('Este formato no se puede editar desde la aplicación.')
+  if (!format) throw new Error(t('core.mc.content.notEditable'))
 
   const raw = await readFile(path)
-  if (raw.length > MAX_EDITABLE) throw new Error('El fichero es demasiado grande para editarlo aquí.')
+  if (raw.length > MAX_EDITABLE) throw new Error(t('core.mc.content.tooBig'))
   const content = raw.toString('utf8')
   const doc = parseEditable(format, content)
 
@@ -272,7 +273,7 @@ export async function readConfig(id: string, rel: string): Promise<ContentConfig
   if (!utf8) {
     for (const option of doc.config.options) {
       option.editable = false
-      option.readOnlyReason = 'el fichero no está en UTF-8'
+      option.readOnlyReason = t('core.mc.content.notUtf8Reason')
     }
   }
 
@@ -282,7 +283,7 @@ export async function readConfig(id: string, rel: string): Promise<ContentConfig
     config: doc.config,
     readOnlyReason: utf8
       ? undefined
-      : 'El fichero no está guardado en UTF-8 y podría estropearse al escribirlo. Ábrelo con un editor de texto.'
+      : t('core.mc.content.notUtf8')
   }
 }
 
@@ -294,21 +295,18 @@ export async function writeConfig(
 ): Promise<ContentConfigSaveResult> {
   const path = resolveConfigPath(id, rel)
   const format = formatForFile(path)
-  if (!format) throw new Error('Este formato no se puede editar desde la aplicación.')
+  if (!format) throw new Error(t('core.mc.content.notEditable'))
 
   const raw = await readFile(path)
   // Si ha cambiado desde que se abrió (el plugin lo reescribió al arrancar, o
   // alguien lo editó a mano), guardar encima con los valores viejos del
   // formulario se llevaría esos cambios por delante.
   if (hashOf(raw) !== hash) {
-    throw new Error(
-      'El fichero ha cambiado desde que lo abriste: puede que lo haya reescrito el propio plugin o ' +
-        'que lo hayas editado a mano. Vuelve a abrirlo para ver lo que tiene ahora.'
-    )
+    throw new Error(t('core.mc.content.changed'))
   }
   const content = raw.toString('utf8')
   if (!Buffer.from(content, 'utf8').equals(raw)) {
-    throw new Error('El fichero no está guardado en UTF-8: ábrelo con un editor de texto.')
+    throw new Error(t('core.mc.content.notUtf8Short'))
   }
 
   const doc = parseEditable(format, content)
@@ -324,7 +322,7 @@ export async function writeConfig(
   // leer antes de guardarlo, y si falla no se guarda.
   const reread = parseEditable(format, output)
   if (reread.config.options.length !== before.length) {
-    throw new Error('No se ha guardado: el resultado no se leía igual que el original. Cuéntanoslo, por favor.')
+    throw new Error(t('core.mc.content.roundTrip'))
   }
 
   // Copia de cómo estaba, al lado, y escritura atómica: primero a un

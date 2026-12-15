@@ -6,6 +6,7 @@ import { argfileLaunchPlan, findArgsFile, nothingInstalledError, runInstaller } 
 import { download } from '../../../net/downloader'
 import { cacheDir, ensureDir } from '../../../paths'
 import * as forgeCatalog from '../versions/forge'
+import { t } from '@shared/i18n'
 
 /**
  * Forge (§6, §15.1). La estrategia más compleja del MVP, y la razón por la que
@@ -50,7 +51,7 @@ export const forgeInstaller: Installer = {
   distribution: 'forge',
 
   async install(ctx: InstallContext): Promise<InstallResult> {
-    ctx.onProgress('resolve', null, 'Buscando la versión de Forge recomendada')
+    ctx.onProgress('resolve', null, t('core.mc.forge.finding'))
     const build = ctx.build
       ? await resolveExplicitBuild(ctx.minecraftVersion, ctx.build)
       : await forgeCatalog.resolveBuild(ctx.minecraftVersion)
@@ -59,19 +60,19 @@ export const forgeInstaller: Installer = {
     await ensureDir(cacheDir())
 
     const installerPath = join(cacheDir(), build.installerFileName)
-    ctx.onProgress('download', 0, 'Descargando el instalador de Forge')
+    ctx.onProgress('download', 0, t('core.mc.forge.downloading'))
     await download({
       url: build.installerUrl,
       destination: installerPath,
       signal: ctx.signal,
       onProgress: (received, total) => {
-        ctx.onProgress('download', total ? received / total : null, 'Descargando Forge')
+        ctx.onProgress('download', total ? received / total : null, t('core.download.named', { name: 'Forge' }))
       }
     })
 
     // Fase 2: el instalador descarga cientos de MB de librerías. Puede tardar
     // varios minutos y es el punto que más falla (red, antivirus, rutas raras).
-    ctx.onProgress('install', null, 'Instalando Forge (esto puede tardar unos minutos)')
+    ctx.onProgress('install', null, t('core.mc.forge.installing'))
     await runInstaller(ctx, installerPath, 'Forge')
 
     const argsFile = await findArgsFile(ctx.serverDir, LIBRARY_PATH, build.fullVersion)
@@ -94,10 +95,7 @@ export const forgeInstaller: Installer = {
       }
     }
 
-    throw new Error(
-      'No se encuentra cómo arrancar este servidor de Forge. ' +
-        'Puede que la instalación quedara a medias: prueba a reinstalar la instancia.'
-    )
+    throw new Error(t('core.mc.forge.noLaunch'))
   }
 }
 

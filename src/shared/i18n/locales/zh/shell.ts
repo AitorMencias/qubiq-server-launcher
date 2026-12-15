@@ -55,8 +55,7 @@ export const shell: Translation<typeof source> = {
   'settings.title': '应用设置',
   'settings.back': '返回',
   'settings.language.title': '语言',
-  'settings.language.hint':
-    '整个界面使用的语言。游戏名称和技术术语（RCON、BepInEx…）不翻译。部分错误和安装信息目前仍以西班牙语显示。',
+  'settings.language.hint': '整个应用的语言，包括错误和安装消息。游戏名称和技术术语（RCON、BepInEx…）不翻译，每个服务器在控制台中输出的内容按原样显示。',
   'settings.language.auto': '自动：与 Windows 相同（{name}）',
   'settings.mode.title': '模式',
   'settings.mode.hint': '应用问你多少问题、显示多少设置。不会改动你的服务器：随时可以来回切换。',
@@ -128,6 +127,14 @@ export const shell: Translation<typeof source> = {
   'settings.about.notices': '第三方声明',
   'settings.about.plugins': '本应用会安装以下自有插件，每个都有各自的源代码和许可证：',
   'settings.about.missingFile': '在应用旁边找不到 {file}。如果是安装版，请重新安装；开发时由“npm run build”生成。',
+
+  'update.available': '有新版本 {version}',
+  'update.hint': '不会自动安装：你可以随时从它的页面下载。',
+  'update.see': '查看更新内容',
+  'update.dismiss': '不再提醒此版本',
+  'settings.about.checkUpdates': '有新版本时提醒我',
+  'settings.about.checkUpdatesHelp': '每天最多一次，在打开应用时向 GitHub 查询最新发布的版本。不会下载或安装任何东西，只是提醒。',
+  'settings.about.updateAvailable': '有新版本：{version}。',
 
   'relocation.movingTitle': '正在移动 QubiQ 数据',
   'relocation.movingHint': '请不要关闭应用或关机。即使中断也不会丢失任何数据：下次打开时会继续。',

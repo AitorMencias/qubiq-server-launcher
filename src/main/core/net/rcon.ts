@@ -1,4 +1,5 @@
 import { Socket } from 'node:net'
+import { t } from '@shared/i18n'
 
 /**
  * Source RCON, escrito a mano sobre TCP: consola remota de Project Zomboid y
@@ -46,7 +47,7 @@ export function decodePackets(buffer: Buffer): { packets: RconPacket[]; rest: Bu
   let offset = 0
   while (buffer.length - offset >= 4) {
     const size = buffer.readInt32LE(offset)
-    if (size < 10 || size > 1024 * 1024) throw new Error('Paquete RCON con tamaño imposible.')
+    if (size < 10 || size > 1024 * 1024) throw new Error(t('core.rcon.badSize'))
     if (buffer.length - offset < 4 + size) break
     packets.push({
       id: buffer.readInt32LE(offset + 4),
@@ -118,7 +119,7 @@ export class RconClient {
       }
     })
     socket.on('error', (err) => this.fail(new RconError(err.message, 'connection')))
-    socket.on('close', () => this.fail(new RconError('El servidor cerró la conexión RCON.', 'connection')))
+    socket.on('close', () => this.fail(new RconError(t('core.rcon.closed'), 'connection')))
   }
 
   static connect(options: RconOptions): Promise<RconClient> {
@@ -127,11 +128,11 @@ export class RconClient {
       const socket = new Socket()
       const timer = setTimeout(() => {
         socket.destroy()
-        reject(new RconError('El servidor no aceptó la conexión RCON a tiempo.', 'timeout'))
+        reject(new RconError(t('core.rcon.connectTimeout'), 'timeout'))
       }, timeoutMs)
       socket.once('error', (err) => {
         clearTimeout(timer)
-        reject(new RconError(`No se pudo conectar por RCON: ${err.message}`, 'connection'))
+        reject(new RconError(t('core.rcon.connectFailed', { message: err.message }), 'connection'))
       })
       socket.connect(options.port, options.host, async () => {
         clearTimeout(timer)
@@ -174,7 +175,7 @@ export class RconClient {
       }
       const timer = setTimeout(() => {
         done()
-        reject(new RconError('El servidor no respondió por RCON a tiempo.', 'timeout'))
+        reject(new RconError(t('core.rcon.timeout'), 'timeout'))
       }, this.timeoutMs)
       const done = (): void => {
         clearTimeout(timer)
@@ -190,7 +191,7 @@ export class RconClient {
     this.socket.write(encodePacket(id, TYPE_AUTH, password))
     const response = await wait
     if (response.id === -1 || response.id !== id) {
-      throw new RconError('La contraseña de RCON no es correcta.', 'auth')
+      throw new RconError(t('core.rcon.badPassword'), 'auth')
     }
   }
 
@@ -252,7 +253,7 @@ export class RconClient {
         if (chunks.length > 0) finish()
         else {
           done()
-          reject(new RconError('El servidor no respondió por RCON a tiempo.', 'timeout'))
+          reject(new RconError(t('core.rcon.timeout'), 'timeout'))
         }
       }, this.timeoutMs)
       const done = (): void => {

@@ -3,6 +3,7 @@ import type { Installer } from './types'
 import { vanillaInstaller, paperInstaller, fabricInstaller } from './simple'
 import { forgeInstaller } from './forge'
 import { neoforgeInstaller } from './neoforge'
+import { quote, t } from '@shared/i18n'
 
 const REGISTRY: Record<Distribution, Installer> = {
   vanilla: vanillaInstaller,
@@ -15,7 +16,7 @@ const REGISTRY: Record<Distribution, Installer> = {
 export function installerFor(distribution: Distribution): Installer {
   const installer = REGISTRY[distribution]
   if (!installer) {
-    throw new Error(`No hay instalador para la distribución "${distribution}".`)
+    throw new Error(t('core.mc.install.noInstaller', { distribution: quote(distribution) }))
   }
   return installer
 }

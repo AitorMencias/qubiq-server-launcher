@@ -5,20 +5,36 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { BackupInfo, InstanceManifest } from '@shared/types'
 import { GAMES, type GameInfo, type SaveKind } from '@shared/games'
+import type { MessageKey } from '@shared/i18n'
 import { backupsDir, serverDir, ensureDir, systemTarPath } from '../paths'
+import { t } from '@shared/i18n'
 
 /**
- * «el mapa», «el mundo», «la partida»: cómo se llama lo que se guarda en ese
- * juego. «la partida» si el juego no está en el catálogo (el falso del smoke).
- *
- * En español a propósito: los mensajes del núcleo aún no se traducen (llegará
- * con la segunda entrega de los idiomas, pasándolos a códigos).
+ * Qué se guarda en ese juego (el mapa, el mundo, la partida), para elegir la
+ * frase entera: el nombre cambia de género y de artículo de un idioma a otro, y
+ * por eso no se mete suelto en una frase. `game` si el juego no está en el
+ * catálogo (el falso del smoke).
  */
-const SAVE_ES: Record<SaveKind, string> = { world: 'el mundo', game: 'la partida', map: 'el mapa' }
+function saveOf(manifest: InstanceManifest): SaveKind {
+  return (GAMES as Record<string, GameInfo | undefined>)[manifest.game]?.save ?? 'game'
+}
 
-function saveOf(manifest: InstanceManifest): string {
-  const kind = (GAMES as Record<string, GameInfo | undefined>)[manifest.game]?.save
-  return kind ? SAVE_ES[kind] : 'la partida'
+const NOTHING_YET: Record<SaveKind, MessageKey> = {
+  world: 'core.backup.nothingYet.world',
+  game: 'core.backup.nothingYet.game',
+  map: 'core.backup.nothingYet.map'
+}
+
+const COMPRESSING: Record<SaveKind, MessageKey> = {
+  world: 'core.backup.compressing.world',
+  game: 'core.backup.compressing.game',
+  map: 'core.backup.compressing.map'
+}
+
+const REMOVING_CURRENT: Record<SaveKind, MessageKey> = {
+  world: 'core.backup.removingCurrent.world',
+  game: 'core.backup.removingCurrent.game',
+  map: 'core.backup.removingCurrent.map'
 }
 
 const execFileAsync = promisify(execFile)
@@ -60,8 +76,8 @@ async function runTar(args: string[]): Promise<void> {
       (parte): parte is string => parte !== undefined && parte.length > 0 && parte !== 'tar.exe: (null)'
     )
     if (partes.length === 0) partes.push((err as Error).message)
-    if (fallo.code !== undefined) partes.push(`(tar terminó con ${fallo.code})`)
-    throw new Error(`No se pudo comprimir la copia: ${partes.join(' ')}`)
+    if (fallo.code !== undefined) partes.push(t('core.backup.tarCode', { code: String(fallo.code) }))
+    throw new Error(t('core.backup.compressFailed', { detail: partes.join(' ') }))
   }
 }
 
@@ -87,7 +103,7 @@ async function freeName(dir: string, date = new Date()): Promise<string> {
   for (let n = 2; n < 100; n++) {
     if (!(await exists(join(dir, `${base}-${n}.zip`)))) return `${base}-${n}.zip`
   }
-  throw new Error('Demasiadas copias en el mismo segundo.')
+  throw new Error(t('core.backup.tooMany'))
 }
 
 function sidecarFor(zipPath: string): string {
@@ -125,7 +141,7 @@ export async function createBackup(options: CreateBackupOptions): Promise<Backup
   // Sin partida no hay copia que valga: guardar solo la configuración de una
   // instancia recién creada llenaría el historial de ruido inútil.
   if (entries.length === 0) {
-    throw new Error(`No hay nada que guardar todavía: ${saveOf(manifest)} aún no se ha generado.`)
+    throw new Error(t(NOTHING_YET[saveOf(manifest)]))
   }
 
   const dir = backupsDir(id)
@@ -134,7 +150,7 @@ export async function createBackup(options: CreateBackupOptions): Promise<Backup
   const name = await freeName(dir)
   const zipPath = join(dir, name)
 
-  onProgress?.(`Comprimiendo ${saveOf(manifest)}`)
+  onProgress?.(t(COMPRESSING[saveOf(manifest)]))
   await runTar([
     '-c',
     '-a',
@@ -240,7 +256,7 @@ function normalizeSidecar(raw: LegacyBackupInfo): BackupInfo {
  */
 function backupPath(id: string, fileName: string): string {
   if (typeof fileName !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.zip$/.test(fileName) || fileName.includes('..')) {
-    throw new Error(`Nombre de copia no válido: ${JSON.stringify(fileName).slice(0, 80)}`)
+    throw new Error(t('core.backup.badName', { name: JSON.stringify(fileName).slice(0, 80) }))
   }
   return join(backupsDir(id), fileName)
 }
@@ -274,19 +290,19 @@ export async function restoreBackup(
   const id = manifest.id
   const zipPath = backupPath(id, fileName)
   if (!(await exists(zipPath))) {
-    throw new Error(`No existe la copia ${fileName}.`)
+    throw new Error(t('core.backup.notFound', { name: fileName }))
   }
 
-  onProgress?.('Guardando el estado actual por si acaso')
+  onProgress?.(t('core.backup.savingCurrent'))
   // Una partida vacía no se puede copiar, y eso no debe bloquear la restauración.
   await saveCurrent().catch(() => undefined)
 
-  onProgress?.(`Retirando ${saveOf(manifest)} de ahora`)
+  onProgress?.(t(REMOVING_CURRENT[saveOf(manifest)]))
   for (const folder of targets) {
     await rm(join(serverDir(id), folder), { recursive: true, force: true })
   }
 
-  onProgress?.('Restaurando la copia')
+  onProgress?.(t('core.backup.restoring'))
   await runTar(['-x', '-f', zipPath, '-C', serverDir(id)])
 }
 

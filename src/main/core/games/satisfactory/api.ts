@@ -6,6 +6,7 @@ import type {
   SatisfactorySessions,
   SatisfactoryState
 } from '@shared/games/satisfactory/types'
+import { t, type MessageKey } from '@shared/i18n'
 
 /**
  * La API HTTPS del servidor dedicado de Satisfactory.
@@ -52,14 +53,13 @@ interface RawResponse {
  * Códigos de la API traducidos. Los que no estén salen con su mensaje original:
  * vale más un texto en inglés que un «error desconocido».
  */
-const ERROR_MESSAGES: Record<string, string> = {
-  passwordless_login_not_possible:
-    'Este servidor ya está reclamado: hace falta la contraseña de administrador.',
-  invalid_password: 'La contraseña de administrador no es la de este servidor.',
-  insufficient_scope: 'La app no tiene permisos suficientes en este servidor.',
-  invalid_token: 'La sesión con el servidor ha caducado. Se volverá a entrar sola.',
-  server_not_claimed: 'El servidor todavía no está reclamado.',
-  server_game_running: 'Hay una partida en marcha en el servidor.'
+const ERROR_MESSAGES: Record<string, MessageKey> = {
+  passwordless_login_not_possible: 'core.sf.api.claimed',
+  invalid_password: 'core.sf.api.wrongPassword',
+  insufficient_scope: 'core.sf.api.noPermission',
+  invalid_token: 'core.sf.api.expired',
+  server_not_claimed: 'core.sf.api.notClaimed',
+  server_game_running: 'core.sf.api.sessionRunning'
 }
 
 function post(target: ApiTarget, body: string, timeoutMs: number): Promise<RawResponse> {
@@ -88,7 +88,7 @@ function post(target: ApiTarget, body: string, timeoutMs: number): Promise<RawRe
     )
 
     req.on('error', reject)
-    req.on('timeout', () => req.destroy(new Error('El servidor no respondió a tiempo.')))
+    req.on('timeout', () => req.destroy(new Error(t('core.sf.api.timeout'))))
     req.end(body)
   })
 }
@@ -117,15 +117,16 @@ async function call<T>(
     parsed = JSON.parse(response.body) as typeof parsed
   } catch {
     throw new SatisfactoryApiError(
-      `El servidor respondió algo que no se entiende (${response.status}).`,
+      t('core.sf.api.unreadable', { status: response.status }),
       'invalid_response',
       response.status
     )
   }
 
   if (parsed.errorCode) {
+    const known = ERROR_MESSAGES[parsed.errorCode]
     throw new SatisfactoryApiError(
-      ERROR_MESSAGES[parsed.errorCode] ?? parsed.errorMessage ?? parsed.errorCode,
+      known ? t(known) : (parsed.errorMessage ?? parsed.errorCode),
       parsed.errorCode,
       response.status
     )

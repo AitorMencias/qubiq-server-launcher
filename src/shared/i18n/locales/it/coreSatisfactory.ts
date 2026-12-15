@@ -1,0 +1,80 @@
+import type { coreSatisfactory as source } from '../es/coreSatisfactory'
+import type { Translation } from '../../types'
+
+export const coreSatisfactory: Translation<typeof source> = {
+  'core.sf.runFirst.listSessions': 'Devi avviare il server per vedere le partite.',
+  'core.sf.runFirst.createGame': 'Devi avviare il server per creare una partita.',
+  'core.sf.runFirst.loadSave': 'Devi avviare il server per caricare una partita.',
+  'core.sf.runFirst.saveNow': 'Devi avviare il server per salvare la partita.',
+  'core.sf.runFirst.deleteSave': 'Devi avviare il server per eliminare un salvataggio.',
+  'core.sf.runFirst.deleteSession': 'Devi avviare il server per eliminare una partita.',
+  'core.sf.runFirst.getOptions': 'Devi avviare il server per vedere le impostazioni.',
+  'core.sf.runFirst.setOptions': 'Devi avviare il server per cambiare le impostazioni.',
+  'core.sf.runFirst.getGameRules': 'Devi avviare il server per vedere le regole della partita.',
+  'core.sf.runFirst.setGameRules': 'Devi avviare il server per cambiare le regole della partita.',
+  'core.sf.runFirst.setClientPassword': 'Devi avviare il server per cambiare la password dei giocatori.',
+  'core.sf.onlySatisfactory': 'Questa operazione esiste solo per i server di Satisfactory.',
+  'core.sf.session.needsName': 'La partita ha bisogno di un nome.',
+  'core.sf.session.deleteLoaded':
+    'È la partita caricata. Caricane un’altra prima di eliminarla, per non restare senza.',
+  'core.sf.mods.already': 'Quella mod è già su questo server.',
+  'core.sf.mods.installingLoader': 'Installazione di SML, il caricatore di mod',
+  'core.sf.mods.notHere': 'Quella mod non è su questo server.',
+  'core.sf.mods.noLoaderVersion': 'Non c’è nessuna versione di SML che si possa installare.',
+  'core.sf.mods.noServerAnymore': '{mod} non pubblica più una versione per server.',
+  'core.sf.mods.removeModsFirst': 'Togli prima le mod: senza SML nessuna verrebbe caricata.',
+  'core.sf.mods.notOnDisk': 'Non è nella cartella del server.',
+  'core.sf.portBusy':
+    'La porta {port} è già occupata da un altro programma. Cambiala in Configurazione → Connessione, o chiudi ciò che la sta usando.',
+  'core.sf.reliablePortBusy':
+    'La porta {port}, che Satisfactory usa sempre per la sua messaggistica, è occupata. Quasi sicuramente hai già un altro server di Satisfactory in esecuzione: ce ne può essere solo uno alla volta, perché quella porta non si può cambiare. Ferma l’altro e riprova.',
+  'core.sf.exitedOnStart': 'Il server si è chiuso durante l’avvio (codice {code}).',
+  'core.sf.noAnswer': 'Il server non ha mai risposto. Controlla il registro della console.',
+  'core.sf.passwordShort': 'La password di amministratore deve avere almeno 4 caratteri.',
+  'core.sf.install.downloading': 'Download di Satisfactory da Steam (circa 15 GB la prima volta)',
+  'core.sf.install.firstStart': 'Primo avvio del server',
+  'core.sf.install.claiming': 'Assegnazione di nome e password al server',
+  'core.sf.install.creatingSession': 'Creazione della partita {session}',
+  'core.sf.missingExe': 'Manca l’eseguibile del server. Reinstallalo da Configurazione → Server.',
+  'core.sf.notResponding': 'Il server non risponde.',
+  'core.sf.noSession': 'Il server è avviato ma senza partita caricata.',
+  'core.sf.sessionNotLoaded': 'La partita non ha finito di caricarsi.',
+  'core.sf.log.joined': '{player} è entrato nella partita',
+  'core.sf.log.directIp':
+    'Qualcuno ha provato a entrare con una connessione diretta via IP e il gioco l’ha rifiutata. Il server va aggiunto da Satisfactory: Gestione server → Aggiungi server, con l’indirizzo dato dall’app.',
+  'core.sf.log.stopping': 'Chiusura del server su richiesta dell’app…',
+  'core.sf.log.apiReady': 'Pannello del server pronto. Caricamento della partita…',
+  'core.sf.log.sml': 'Caricatore di mod SML {version} in esecuzione.',
+  'core.sf.log.modLoaded': 'Mod caricata: {mod} {version}',
+  'core.sf.diag.portTitle': 'La porta è già occupata',
+  'core.sf.diag.portDetail':
+    'Un altro programma sta usando quella porta, o c’è un altro server di Satisfactory in esecuzione (ce ne può essere solo uno: la porta 8888 della messaggistica del gioco è sempre la stessa). Cambia la porta in Configurazione → Connessione o ferma l’altro server.',
+  'core.sf.diag.crashedTitle': 'Il server si è bloccato',
+  'core.sf.diag.crashedDetail':
+    'Il gioco si è chiuso per un errore interno. Se si ripete, prova a reinstallarlo da Configurazione → Server: controlla i file senza riscaricare tutto.',
+  'core.sf.diag.memoryTitle': 'Il computer ha esaurito la memoria',
+  'core.sf.diag.memoryDetail':
+    'Satisfactory chiede 8 GB liberi, e 16 con partite grandi o più di quattro giocatori. Chiudi altri programmi (o il gioco, se è aperto su questo stesso computer) e riavvialo.',
+  'core.sf.diag.unknownTitle': 'Il server si è chiuso inaspettatamente',
+  'core.sf.diag.unknownDetail':
+    'Codice di uscita {code}. Guarda le ultime righe della console per capire cos’è successo.',
+  'core.sf.api.claimed': 'Questo server è già stato rivendicato: serve la password di amministratore.',
+  'core.sf.api.wrongPassword': 'Quella non è la password di amministratore di questo server.',
+  'core.sf.api.noPermission': 'L’app non ha permessi sufficienti su questo server.',
+  'core.sf.api.expired': 'La sessione con il server è scaduta. Rientrerà da sola.',
+  'core.sf.api.notClaimed': 'Il server non è ancora stato rivendicato.',
+  'core.sf.api.sessionRunning': 'C’è una partita in corso sul server.',
+  'core.sf.api.timeout': 'Il server non ha risposto in tempo.',
+  'core.sf.api.unreadable': 'Il server ha risposto qualcosa che non si capisce ({status}).',
+  'core.sf.ficsit.error': 'ficsit.app ha risposto con un errore ({status}).',
+  'core.sf.ficsit.empty': 'ficsit.app non ha restituito niente.',
+  'core.sf.ficsit.unreachable': 'Impossibile consultare ficsit.app: {message}',
+  'core.sf.ficsit.anonymous': 'anonimo',
+  'core.sf.ficsit.clientOnly':
+    'Pubblica una versione solo per il gioco, non per il server: è una mod client e ogni giocatore la installa sul proprio.',
+  'core.sf.ficsit.noVersion': 'La mod {mod} non ha nessuna versione pubblicata che si possa installare.',
+  'core.sf.ficsit.noServerVersion':
+    '{mod} non pubblica una versione per server dedicato: è una mod client e ogni giocatore la installa sul proprio.',
+  'core.sf.ficsit.noDedicated': '{mod} non ha una versione per server dedicato.',
+  'core.sf.log.sessionLoaded': 'Partita caricata.',
+}

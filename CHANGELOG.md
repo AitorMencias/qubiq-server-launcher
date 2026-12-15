@@ -8,6 +8,41 @@ El detalle de cada cambio, con lo que se probó, está en el diario de desarroll
 ([ANALISIS.md §19](ANALISIS.md)). Hasta la 0.13.1 el proyecto no era público, y no todas esas
 versiones se publicaron como release.
 
+## [1.1.0] — 2026-12-15
+
+**Si vienes de la 1.0.0:** se instala encima y no hay que migrar nada. Los ajustes de la app ganan
+dos campos (el aviso de versión nueva), que una 1.0.0 simplemente ignora si vuelves a ella.
+
+### Añadido
+- **Aviso de versión nueva.** Al abrir la app, como mucho una vez al día, se pregunta a GitHub cuál
+  es la última versión publicada. Si es más nueva que la tuya, sale un aviso en la barra lateral con
+  un enlace a su página. La app no descarga ni instala nada: lo haces tú cuando quieras. Se puede
+  cerrar el aviso de una versión concreta, o desactivarlo del todo en *Configuración de la app →
+  Acerca de*. Sin conexión, o si GitHub no contesta, no dice nada. Es una conexión nueva a un
+  servicio de fuera: está explicada en [PRIVACIDAD.md](PRIVACIDAD.md).
+
+### Cambiado
+- **Los mensajes de la app salen en tu idioma.** Errores al instalar, arrancar o moderar, el
+  progreso de las descargas, los diagnósticos cuando un servidor se cae y lo que la app escribe en la
+  consola de cada servidor («Mundo guardado.», «Fulano ha entrado.»). Hasta ahora salían en español
+  aunque la interfaz estuviera en otro idioma. Son unos 800 textos, en los diez idiomas.
+
+### Arreglado
+- **Project Zomboid: la consola, después del último parche del juego.** El servidor ha empezado a
+  escribir con otro formato el contador que pone delante de cada línea, y la app dejó de
+  reconocerlo. La consola salía con ese prefijo, los avisos y errores no se distinguían y no se
+  veía qué mods cargaba. Ahora vale con los dos formatos.
+
+### Conocido
+- Las traducciones no las ha revisado todavía ningún hablante nativo: si ves algo raro en tu idioma,
+  avísanos en un issue.
+- Al cambiar de idioma, lo que ya estaba en la consola se queda como estaba; los mensajes nuevos
+  salen en el idioma nuevo.
+- Desde el control remoto, los errores llegan en el idioma del equipo que tiene los servidores, no
+  en el del dispositivo.
+- Lo que escribe cada servidor en su propia consola sale como lo escribe el juego (casi siempre en
+  inglés), igual que antes.
+
 ## [1.0.0] — 2026-10-05
 
 Primera versión pública, con el código abierto bajo GPL-3.0-or-later.

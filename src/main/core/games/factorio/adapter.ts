@@ -27,6 +27,7 @@ import {
 import { requireBranch, steamVersions } from '../steamVersions'
 import { isUdpPortInUse } from '../../net/network'
 import { rconCommand } from '../../net/rcon'
+import { t } from '@shared/i18n'
 
 /**
  * Factorio como juego del núcleo (fase 4 de la hoja de ruta multijuego).
@@ -68,8 +69,6 @@ const READY_TIMEOUT_MS = 180_000
  * finished»): `waitForLog` mira lo que se ha enseñado, que ya viene traducido
  * por `parseLine`. Por eso la constante la comparten los dos.
  */
-const SAVED_TEXT = 'Partida guardada.'
-const SAVED_PATTERN = /Partida guardada/
 
 export function gameDirFor(id: string): string {
   return join(serverDir(id), GAME_DIR)
@@ -111,7 +110,7 @@ async function trimGameCopy(dir: string, onProgress?: (detail: string) => void):
         await rm(path, { force: true })
         removed += size
         if (removed % (64 * 1024 * 1024) < size) {
-          onProgress?.(`Quitando lo que un servidor no dibuja (${Math.round(removed / 1024 ** 2)} MB)`)
+          onProgress?.(t('core.fa.trim.removing', { size: Math.round(removed / 1024 ** 2) }))
         }
       }
     }
@@ -196,7 +195,7 @@ async function createMap(manifest: FactorioManifest, onProgress: ProgressFn): Pr
   )
   if (yaEstá) return
 
-  onProgress('map', null, 'Generando el mapa')
+  onProgress('map', null, t('core.fa.map.generating'))
   const args = [
     '--config',
     join(dataDirFor(manifest.id), 'config', 'config.ini'),
@@ -213,7 +212,7 @@ async function createMap(manifest: FactorioManifest, onProgress: ProgressFn): Pr
     maxBuffer: 8 * 1024 * 1024
   })
   if (!/Creating new map/.test(stdout)) {
-    throw new Error('Factorio no ha llegado a crear el mapa. Mira el registro del servidor.')
+    throw new Error(t('core.fa.map.failed'))
   }
 }
 
@@ -223,10 +222,10 @@ export function parseLine(raw: string): ParsedEvent {
   // Los eventos de jugador vienen con fecha delante y en un formato fijo:
   // «2026-09-18 00:31:44 [JOIN] Fulano joined the game».
   const join = /\[JOIN\] (.+) joined the game/.exec(line)
-  if (join) return { level: 'info', text: `${join[1]} ha entrado.`, playerJoined: join[1] }
+  if (join) return { level: 'info', text: t('core.log.joined', { player: join[1] }), playerJoined: join[1] }
 
   const leave = /\[LEAVE\] (.+) left the game/.exec(line)
-  if (leave) return { level: 'info', text: `${leave[1]} ha salido.`, playerLeft: leave[1] }
+  if (leave) return { level: 'info', text: t('core.log.left', { player: leave[1] }), playerLeft: leave[1] }
 
   const chat = /\[CHAT\] ([^:]+): (.*)$/.exec(line)
   if (chat) {
@@ -238,14 +237,14 @@ export function parseLine(raw: string): ParsedEvent {
 
   // Listo para entrar. Las dos líneas llegan juntas; vale la primera.
   if (/Hosting game at IP ADDR/.test(line) || /changing state from\(CreatingGame\) to\(InGame\)/.test(line)) {
-    return { level: 'info', text: 'Servidor listo: ya se puede entrar.', ready: true }
+    return { level: 'info', text: t('core.fa.log.ready'), ready: true }
   }
 
-  if (/Saving finished/.test(line)) return { level: 'info', text: SAVED_TEXT, saved: true }
+  if (/Saving finished/.test(line)) return { level: 'info', text: t('core.fa.log.saved'), saved: true }
   if (/Saving to (\S+) \(blocking\)/.test(line)) {
-    return { level: 'info', text: 'Guardando la partida…' }
+    return { level: 'info', text: t('core.fa.log.saving') }
   }
-  if (/Saving map as/.test(line)) return { level: 'info', text: 'Guardando la partida…' }
+  if (/Saving map as/.test(line)) return { level: 'info', text: t('core.fa.log.saving') }
 
   // Quien intenta entrar sin contraseña: el cliente solo ve que le cortan.
   //
@@ -258,20 +257,20 @@ export function parseLine(raw: string): ParsedEvent {
     if (reason === 'PasswordMissing' || reason === 'PasswordMismatch') {
       return {
         level: 'warn',
-        text: `${user} ha intentado entrar sin la contraseña correcta.`
+        text: t('core.fa.log.badPassword', { user })
       }
     }
     if (reason === 'UserVerificationMissing' || reason === 'UserVerificationFailed') {
       return {
         level: 'warn',
-        text: `${user} no ha pasado la comprobación de cuenta de Factorio.`
+        text: t('core.fa.log.authFailed', { user })
       }
     }
-    return { level: 'warn', text: `Se ha rechazado la conexión de ${user} (${reason}).` }
+    return { level: 'warn', text: t('core.fa.log.refused', { user, reason }) }
   }
 
   if (/Quitting: remote-quit/.test(line)) {
-    return { level: 'info', text: 'Parando el servidor…' }
+    return { level: 'info', text: t('core.fa.log.stopping') }
   }
 
   // El registro de Factorio es casi todo ruido del motor con la forma
@@ -291,48 +290,43 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/Error Socket\.cpp.*bind|Address already in use|Cannot bind/i.test(text)) {
     return {
       code: 'port-in-use',
-      title: 'El puerto ya está ocupado',
-      detail:
-        'Otro programa está usando el puerto del servidor. Cambia el puerto en Configuración → ' +
-        'Conexión o cierra lo que lo esté usando.',
+      title: t('core.fa.diag.portTitle'),
+      detail: t('core.fa.diag.portDetail'),
       action: { kind: 'change-port' }
     }
   }
   if (/Map version .* is too new|incompatible|Unknown mod|Error Util\.cpp.*mod/i.test(text)) {
     return {
       code: 'save-version-mismatch',
-      title: 'La partida no casa con la versión instalada',
-      detail:
-        'Una partida guardada con una versión más nueva no se puede abrir con una más vieja. ' +
-        'Vuelve a la versión que tenías desde Configuración → Versión.'
+      title: t('core.fa.diag.versionTitle'),
+      detail: t('core.fa.diag.versionDetail')
     }
   }
   if (/Is another instance already running/i.test(text)) {
     return {
       code: 'already-running',
-      title: 'Ya hay otro Factorio con esta carpeta',
-      detail: 'Cierra el servidor que esté en marcha y vuelve a arrancarlo.'
+      title: t('core.fa.diag.lockTitle'),
+      detail: t('core.fa.diag.lockDetail')
     }
   }
   if (/factorio.exe.*not recognized|no such file|ENOENT/i.test(text)) {
     return {
       code: 'missing-game',
-      title: 'Falta el juego de este servidor',
-      detail:
-        'No está el Factorio que usa este servidor. Vuelve a instalarlo desde Configuración → Servidor.'
+      title: t('core.fa.diag.missingTitle'),
+      detail: t('core.fa.diag.missingDetail')
     }
   }
   if (code === 0) {
     return {
       code: 'clean-exit',
-      title: 'El servidor se ha cerrado',
-      detail: 'Se cerró con normalidad, guardando la partida.'
+      title: t('core.fa.diag.cleanTitle'),
+      detail: t('core.fa.diag.cleanDetail')
     }
   }
   return {
     code: 'unknown',
-    title: 'El servidor se ha cerrado de forma inesperada',
-    detail: `Terminó con el código ${code}. Las últimas líneas de la consola suelen decir por qué.`
+    title: t('core.fa.diag.unknownTitle'),
+    detail: t('core.fa.diag.unknownDetail', { code: String(code) })
   }
 }
 
@@ -342,14 +336,14 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
   async prepareCreate(request, name) {
     const options = request.options
     if (options.password && options.password.length < MIN_PASSWORD_LENGTH) {
-      throw new Error(`La contraseña tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`)
+      throw new Error(t('core.fa.passwordShort', { min: MIN_PASSWORD_LENGTH }))
     }
     if (options.spaceAge === undefined) {
-      throw new Error('Hay que decir si el servidor lleva Space Age antes de crear el mapa.')
+      throw new Error(t('core.fa.needSpaceAge'))
     }
     const data: FactorioData = {
       password: options.password,
-      description: options.description ?? `Servidor de ${name}`,
+      description: options.description ?? t('core.fa.defaultDescription', { name }),
       maxPlayers: options.maxPlayers ?? DEFAULT_MAX_PLAYERS,
       // El nombre del fichero no lo elige el usuario: lo que él llama «la
       // partida» es el servidor entero, y un nombre fijo evita rarezas con
@@ -373,10 +367,10 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
       ...(options.steamUser ? { steamUser: options.steamUser } : {})
     }
     if (data.source === 'local' && !data.sourcePath) {
-      throw new Error('Hay que decir de qué carpeta copiar Factorio.')
+      throw new Error(t('core.fa.needFolder'))
     }
     if (data.source === 'steamcmd' && !data.steamUser) {
-      throw new Error('Hay que decir con qué cuenta de Steam descargar Factorio.')
+      throw new Error(t('core.fa.needAccount'))
     }
     return data
   },
@@ -391,11 +385,11 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
 
     if (manifest.data.source === 'local') {
       const from = manifest.data.sourcePath
-      if (!from) throw new Error('No se sabe de qué carpeta copiar Factorio.')
-      onProgress('copy', null, 'Copiando Factorio de la instalación que ya tienes')
+      if (!from) throw new Error(t('core.fa.unknownFolder'))
+      onProgress('copy', null, t('core.fa.install.copying'))
       await cp(from, gameDir, { recursive: true })
     } else {
-      onProgress('steamcmd', null, 'Preparando SteamCMD')
+      onProgress('steamcmd', null, t('core.steamcmd.preparingShort'))
       await ensureSteamCmd((detail) => onProgress('steamcmd', null, detail))
 
       // La descarga va a una carpeta aparte y de ahí se copia adelgazada: si se
@@ -403,7 +397,7 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
       // (cambiar de versión sobre una instalación recortada falla con
       // «state is 0x426», comprobado).
       const staging = join(serverDir(manifest.id), '.descarga')
-      onProgress('download', null, 'Descargando Factorio de Steam (unos 5 GB)')
+      onProgress('download', null, t('core.fa.install.downloading'))
       const result = await appUpdate({
         appId: FACTORIO_APP_ID,
         installDir: staging,
@@ -412,12 +406,12 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
         onProgress: (progress, label) => {
           const gb = (bytes: number): string => (bytes / 1024 ** 3).toFixed(1)
           const detail =
-            progress.total > 0 ? `${label} · ${gb(progress.done)} de ${gb(progress.total)} GB` : label
+            progress.total > 0 ? t('core.steamcmd.progress', { label, done: gb(progress.done), total: gb(progress.total) }) : label
           onProgress('download', progress.fraction, detail)
         }
       })
 
-      onProgress('copy', null, 'Preparando el servidor')
+      onProgress('copy', null, t('core.fa.install.preparing'))
       await rm(gameDir, { recursive: true, force: true })
       await cp(staging, gameDir, { recursive: true })
       // La descarga completa no se guarda: ocupa 5 GB y el usuario eligió no
@@ -426,19 +420,16 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
 
       const spaceAge = await hasSpaceAge(gameDir)
       if (manifest.data.spaceAge && !spaceAge) {
-        throw new Error(
-          'Esta cuenta de Steam no tiene Space Age, así que el servidor no puede usarlo. ' +
-            'Crea el servidor sin Space Age.'
-        )
+        throw new Error(t('core.fa.noSpaceAge'))
       }
 
-      onProgress('trim', null, 'Quitando lo que un servidor no necesita')
+      onProgress('trim', null, t('core.fa.install.trimming'))
       const removed = await trimGameCopy(gameDir, (detail) => onProgress('trim', null, detail))
-      onProgress('trim', 1, `Ahorrados ${Math.round(removed / 1024 ** 2)} MB`)
+      onProgress('trim', 1, t('core.fa.trim.saved', { size: Math.round(removed / 1024 ** 2) }))
 
       await writeServerFiles(manifest)
       await createMap(manifest, onProgress)
-      onProgress('done', 1, 'Servidor listo')
+      onProgress('done', 1, t('core.install.done'))
       return {
         buildId: result.buildId ?? undefined,
         branch: result.branch
@@ -448,7 +439,7 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
     await trimGameCopy(gameDir, (detail) => onProgress('trim', null, detail))
     await writeServerFiles(manifest)
     await createMap(manifest, onProgress)
-    onProgress('done', 1, 'Servidor listo')
+    onProgress('done', 1, t('core.install.done'))
     return { buildId: (await installedBuildId(gameDir, FACTORIO_APP_ID)) ?? undefined }
   },
 
@@ -582,7 +573,7 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
 
   async holdSaves(manifest, supervisor) {
     if (!supervisor.isRunning) return true
-    const saved = supervisor.waitForLog(SAVED_PATTERN, 60_000)
+    const saved = supervisor.waitForSave(60_000)
     await rconCommand(
       {
         host: '127.0.0.1',
@@ -622,16 +613,15 @@ export const factorioAdapter: GameAdapter<FactorioManifest, FactorioCreateReques
       // Si el puerto del juego está abierto, el servidor está vivo aunque RCON
       // no conteste: decir «no responde» sería mentir.
       if (await isUdpPortInUse(manifest.port)) {
-        return { ok: true, error: 'El servidor está en marcha, pero no contesta a la consola.' }
+        return { ok: true, error: t('core.fa.rconSilent') }
       }
-      return { ok: false, error: error instanceof Error ? error.message : 'No responde.' }
+      return { ok: false, error: error instanceof Error ? error.message : t('core.fa.notResponding') }
     }
   }
 }
 
 export const factorioInternals = {
   READY_TIMEOUT_MS,
-  SAVED_TEXT,
   configIni,
   rconPortFor,
   trimGameCopy

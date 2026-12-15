@@ -1,4 +1,5 @@
 import { fetchJson, fetchText } from '../../../net/http'
+import { t } from '@shared/i18n'
 
 /**
  * Forge (§4.4). El caso más complejo del MVP y por eso el primero en construirse:
@@ -94,5 +95,5 @@ export async function resolveBuild(minecraftVersion: string): Promise<ForgeBuild
     return buildFor(minecraftVersion, last.slice(prefix.length), false)
   }
 
-  throw new Error(`Forge no publica ninguna versión para Minecraft ${minecraftVersion}.`)
+  throw new Error(t('core.mc.forge.noVersion', { version: minecraftVersion }))
 }

@@ -4,6 +4,7 @@ import type { CustomStart } from '@shared/games/minecraft/types'
 import type { LaunchSpec } from '../../types'
 import { defaultJvmArgs, memoryArgs } from '../install/jvmArgs'
 import { NO_PAUSE_PREFIX, analyzeScript } from './inspect'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Arrancar un servidor a medida con su propio archivo de inicio (§19.x).
@@ -28,7 +29,7 @@ export function startFilePath(serverDir: string, startFile: string): string {
   const full = resolve(serverDir, startFile)
   const rel = relative(resolve(serverDir), full)
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
-    throw new Error('El archivo de inicio tiene que estar dentro de la carpeta del servidor.')
+    throw new Error(t('core.mc.start.outside'))
   }
   return full
 }
@@ -107,10 +108,7 @@ export async function customLaunch(
 ): Promise<LaunchSpec> {
   const file = startFilePath(serverDir, custom.startFile)
   if (!(await stat(file).catch(() => null))?.isFile()) {
-    throw new Error(
-      `No se encuentra el archivo de inicio «${custom.startFile}». ` +
-        'Elige otro en Ajustes → Archivo de inicio.'
-    )
+    throw new Error(t('core.mc.start.notFound', { file: quote(custom.startFile) }))
   }
 
   if (custom.memory === 'jvm-args') await applyMemory(serverDir, memoryMb)

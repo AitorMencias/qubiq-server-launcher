@@ -10,6 +10,7 @@ import { serverDir } from '../../paths'
 import { workshopDownload } from '../../tools/steamcmd'
 import { postForm } from '../../net/http'
 import { exists, folderSize, modsDirFor } from './paths'
+import { t } from '@shared/i18n'
 
 /**
  * Mods de Project Zomboid: el taller de Steam.
@@ -106,7 +107,7 @@ export async function installWorkshopItem(
   const staging = stagingDirFor(instanceId)
   await rm(staging, { recursive: true, force: true })
 
-  onProgress?.('Descargando el mod del taller de Steam')
+  onProgress?.(t('core.pz.mods.downloading'))
   const { path } = await workshopDownload({
     appId: ZOMBOID_WORKSHOP_APP_ID,
     workshopId,
@@ -117,13 +118,10 @@ export async function installWorkshopItem(
   const desde = join(path, 'mods')
   if (!(await exists(desde))) {
     await rm(staging, { recursive: true, force: true })
-    throw new Error(
-      'Lo que se ha descargado no lleva ningún mod dentro. Puede que sea un objeto del taller que ' +
-        'no es un mod (un mapa de imágenes, una traducción suelta) o que su autor lo haya subido mal.'
-    )
+    throw new Error(t('core.pz.mods.noModInside'))
   }
 
-  onProgress?.('Colocando el mod en el servidor')
+  onProgress?.(t('core.pz.mods.placing'))
   await mkdir(modsDirFor(instanceId), { recursive: true })
   const carpetas: string[] = []
   for (const entry of await readdir(desde, { withFileTypes: true })) {
@@ -138,7 +136,7 @@ export async function installWorkshopItem(
 
   // La descarga no se guarda: ya está copiada donde el servidor la busca.
   await rm(staging, { recursive: true, force: true })
-  if (carpetas.length === 0) throw new Error('El objeto del taller venía vacío.')
+  if (carpetas.length === 0) throw new Error(t('core.pz.mods.emptyItem'))
   return carpetas
 }
 
@@ -332,21 +330,21 @@ async function mapsIn(versionDir: string): Promise<string[]> {
  * en una línea perdida del registro.
  */
 export function problemWith(mods: ZomboidMod[], instalados: Set<string>): string | undefined {
-  if (mods.length === 0) return 'Todavía no está descargado.'
+  if (mods.length === 0) return t('core.pz.mods.notDownloaded')
 
   const incompatibles = mods.filter((mod) => mod.version === null)
   if (incompatibles.length === mods.length) {
     const versiones = [...new Set(mods.flatMap((mod) => mod.versions))]
     return versiones.length > 0
-      ? `No sirve para esta versión del juego: está hecho para la ${versiones.join(', ')}.`
-      : 'No trae carpeta de versión, así que el servidor no lo encuentra. Está hecho al estilo antiguo.'
+      ? t('core.pz.mods.wrongVersion', { versions: versiones.join(', ') })
+      : t('core.pz.mods.noVersionFolder')
   }
 
   const faltan = mods
     .flatMap((mod) => mod.requires)
     .filter((necesario) => !instalados.has(necesario))
   if (faltan.length > 0) {
-    return `Necesita otros mods que no están: ${[...new Set(faltan)].join(', ')}.`
+    return t('core.pz.mods.missingDeps', { mods: [...new Set(faltan)].join(', ') })
   }
   return undefined
 }

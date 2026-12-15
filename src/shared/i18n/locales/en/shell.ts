@@ -58,7 +58,7 @@ export const shell: Translation<typeof source> = {
   'settings.back': 'Back',
   'settings.language.title': 'Language',
   'settings.language.hint':
-    'Used across the whole interface. Game names and technical terms (RCON, BepInEx…) are not translated. Some error and installation messages still appear in Spanish.',
+    'The language of the whole app, error and installation messages included. Game names and technical terms (RCON, BepInEx…) aren’t translated, and what each server writes in its console appears as it is.',
   'settings.language.auto': 'Automatic: same as Windows ({name})',
   'settings.mode.title': 'Mode',
   'settings.mode.hint':
@@ -144,6 +144,16 @@ export const shell: Translation<typeof source> = {
     'The app installs these plugins of its own, each with its source code and license:',
   'settings.about.missingFile':
     '{file} can’t be found next to the app. If this is an installation, reinstall it; in development, “npm run build” generates it.',
+
+  'update.available': 'Version {version} available',
+  'update.hint':
+    'It doesn’t install itself: download it from its page whenever you like.',
+  'update.see': 'See what’s new',
+  'update.dismiss': 'Don’t remind me about this version',
+  'settings.about.checkUpdates': 'Let me know when there’s a new version',
+  'settings.about.checkUpdatesHelp':
+    'Once a day, when the app opens, it asks GitHub for the latest published version. It doesn’t download or install anything: it only lets you know.',
+  'settings.about.updateAvailable': 'A new version is available: {version}.',
 
   'relocation.movingTitle': 'Moving the QubiQ data',
   'relocation.movingHint':

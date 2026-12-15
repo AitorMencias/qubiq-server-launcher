@@ -25,6 +25,7 @@ import {
   type SteamLoginProblem,
   type WorkshopOutcome
 } from './steamcmdOutput'
+import { t } from '@shared/i18n'
 
 export { DEFAULT_BRANCH, type SteamBranch } from './steamcmdOutput'
 export type { WorkshopOutcome } from './steamcmdOutput'
@@ -119,7 +120,7 @@ export function ensureSteamCmd(onStatus?: (detail: string) => void): Promise<voi
   return serialized(async () => {
     if (await exists(steamCmdPath())) return
 
-    onStatus?.('Descargando SteamCMD')
+    onStatus?.(t('core.download.named', { name: 'SteamCMD' }))
     const zip = join(cacheDir(), 'steamcmd.zip')
     await download({ url: DOWNLOAD_URL, destination: zip })
 
@@ -132,21 +133,19 @@ export function ensureSteamCmd(onStatus?: (detail: string) => void): Promise<voi
     const signer = await authenticodeSigner(steamCmdPath())
     if (!signer || !isValveSigner(signer)) {
       await rm(steamCmdDir(), { recursive: true, force: true })
-      throw new Error(
-        'El SteamCMD descargado no lleva una firma válida de Valve. No se ejecuta por seguridad.'
-      )
+      throw new Error(t('core.steamcmd.badSignature'))
     }
 
-    onStatus?.('Preparando SteamCMD (se actualiza solo la primera vez)')
+    onStatus?.(t('core.steamcmd.preparingTool'))
     // La primera ejecución se autoactualiza y sale con 7; la segunda ya es normal.
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const { exitCode, stdout } = await spawnSteamCmd(['+quit'])
       if (exitCode === 0) return
       if (!interpretRun(stdout, exitCode).selfUpdated) {
-        throw new Error(`SteamCMD no pudo prepararse (código ${exitCode}).`)
+        throw new Error(t('core.steamcmd.prepareFailed', { code: String(exitCode) }))
       }
     }
-    throw new Error('SteamCMD no terminó de actualizarse. Vuelve a intentarlo.')
+    throw new Error(t('core.steamcmd.selfUpdateIncomplete'))
   })
 }
 
@@ -195,7 +194,7 @@ function spawnSteamCmd(
             pending = lines.pop() ?? ''
             for (const line of lines) {
               const progress = parseProgressLine(line)
-              if (progress) onProgress(progress, PHASE_LABELS[progress.phase])
+              if (progress) onProgress(progress, t(PHASE_LABELS[progress.phase]))
             }
           } finally {
             await handle.close()
@@ -354,14 +353,11 @@ export function appUpdate(options: AppUpdateOptions): Promise<AppUpdateResult> {
         await rm(join(options.installDir, 'steamapps', `appmanifest_${options.appId}.acf`), { force: true })
         outcome = await runWithRetries(args, options.onProgress, loginAnswers(options.account))
       } else if (cannotReachSteam(log, options.appId)) {
-        throw new Error(
-          'No se puede llegar a los servidores de descarga de Steam. Comprueba la conexión a internet ' +
-            'o inténtalo más tarde; lo que ya estaba instalado sigue igual.'
-        )
+        throw new Error(t('core.steamcmd.cannotReach'))
       }
     }
     if (!outcome.ok) {
-      throw new Error(outcome.error?.message ?? 'SteamCMD no pudo instalar el servidor.')
+      throw new Error(outcome.error?.message ?? t('core.steamcmd.installFailedGeneric'))
     }
     return {
       alreadyUpToDate: outcome.alreadyUpToDate,
@@ -433,7 +429,7 @@ export function workshopDownload(
       if (!last.error?.retryable && !/Update complete, launching/i.test(stdout)) break
       await new Promise((r) => setTimeout(r, 2000 * (intento + 1)))
     }
-    throw new Error(last?.error?.message ?? 'Steam no pudo descargar el mod.')
+    throw new Error(last?.error?.message ?? t('core.workshop.failedGeneric'))
   })
 }
 

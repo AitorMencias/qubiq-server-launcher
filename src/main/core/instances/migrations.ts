@@ -1,5 +1,6 @@
 import type { InstanceManifest } from '@shared/types'
 import type { Distribution } from '@shared/games/minecraft/types'
+import { t } from '@shared/i18n'
 
 /**
  * Migraciones del manifiesto (`instance.json`).
@@ -46,7 +47,7 @@ export interface MigrationResult {
  */
 export function migrateManifest(raw: unknown): MigrationResult {
   if (!raw || typeof raw !== 'object') {
-    throw new Error('El manifiesto está vacío o no es un objeto.')
+    throw new Error(t('core.manifest.empty'))
   }
 
   const schema = (raw as { schemaVersion?: unknown }).schemaVersion ?? 1
@@ -56,19 +57,16 @@ export function migrateManifest(raw: unknown): MigrationResult {
   }
 
   if (typeof schema === 'number' && schema > CURRENT_SCHEMA) {
-    throw new Error(
-      `Este servidor lo creó una versión más nueva de la app (esquema ${schema}). ` +
-        'Actualiza la app para abrirlo.'
-    )
+    throw new Error(t('core.manifest.newer', { schema }))
   }
 
   if (schema !== 1) {
-    throw new Error(`Esquema de manifiesto desconocido: ${String(schema)}`)
+    throw new Error(t('core.manifest.unknown', { schema: String(schema) }))
   }
 
   const v1 = raw as ManifestV1
   if (!v1.id || !v1.distribution || !v1.minecraftVersion) {
-    throw new Error('El manifiesto v1 está incompleto: falta el id, la distribución o la versión.')
+    throw new Error(t('core.manifest.v1Incomplete'))
   }
 
   const manifest: InstanceManifest = {

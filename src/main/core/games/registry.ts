@@ -7,6 +7,7 @@ import { factorioAdapter } from './factorio/adapter'
 import { zomboidAdapter } from './zomboid/adapter'
 import { enshroudedAdapter } from './enshrouded/adapter'
 import { rustAdapter } from './rust/adapter'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Registro de juegos del núcleo.
@@ -37,10 +38,7 @@ export function isKnownGame(id: string): boolean {
 export function gameFor(id: GameId | string): GameAdapter {
   const adapter = games.get(id)
   if (!adapter) {
-    throw new Error(
-      `Este servidor es de un juego que esta versión de la app no sabe gestionar ("${id}"). ` +
-        'Actualiza la app para poder usarlo.'
-    )
+    throw new Error(t('core.registry.unknownGame', { game: quote(id) }))
   }
   return adapter
 }

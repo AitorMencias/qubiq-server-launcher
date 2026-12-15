@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, rename, rm, rmdir } from 'node:fs/promises'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Mover la carpeta de un servidor a medida a la de QubiQ (§19.x).
@@ -39,11 +40,7 @@ async function listTree(root: string): Promise<Listing> {
     for (const entry of entries) {
       const child = rel ? join(rel, entry.name) : entry.name
       if (entry.isSymbolicLink()) {
-        throw new Error(
-          `La carpeta tiene un enlace a otro sitio («${child}») y no se puede copiar entre ` +
-            'discos sin arrastrar lo que hay al otro lado. Quítalo o mueve la carpeta del servidor ' +
-            'al mismo disco que QubiQ.'
-        )
+        throw new Error(t('core.mc.move.link', { path: quote(child) }))
       }
       if (entry.isDirectory()) {
         listing.dirs.push(child)
@@ -59,11 +56,7 @@ async function listTree(root: string): Promise<Listing> {
 }
 
 function lockedError(source: string): Error {
-  return new Error(
-    `No se puede mover «${source}»: hay algo usándola. Cierra el servidor si lo tienes abierto ` +
-      'fuera de QubiQ, y cualquier programa o ventana de consola que tenga algo de dentro abierto, ' +
-      'y vuelve a intentarlo. La carpeta sigue donde estaba, sin cambios.'
-  )
+  return new Error(t('core.mc.move.busy', { folder: quote(source) }))
 }
 
 /**
@@ -76,10 +69,7 @@ async function clearTarget(target: string): Promise<void> {
   const info = await lstat(target).catch(() => null)
   if (!info) return
   if ((await readdir(target)).length > 0) {
-    throw new Error(
-      'La carpeta del servidor en QubiQ ya tiene cosas dentro, así que no se trae nada encima. ' +
-        'Borra este servidor y vuelve a añadirlo.'
-    )
+    throw new Error(t('core.mc.move.targetNotEmpty'))
   }
   // Una carpeta recién creada puede estar cogida un instante (el antivirus o
   // el indexador de Windows la abren nada más aparecer): se reintenta un poco.
@@ -92,10 +82,7 @@ async function clearTarget(target: string): Promise<void> {
       const code = (err as NodeJS.ErrnoException).code
       if (code === 'ENOENT') return
       if (attempt >= 20 || !['EPERM', 'EBUSY', 'EACCES'].includes(code ?? '')) {
-        throw new Error(
-          `No se puede preparar la carpeta del servidor en QubiQ (${code}). Vuelve a intentarlo ` +
-            'en un momento. Tu carpeta sigue donde estaba, sin cambios.'
-        )
+        throw new Error(t('core.mc.move.prepareFailed', { code: code ?? '' }))
       }
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
@@ -110,7 +97,7 @@ export async function moveServerFolder(
   await mkdir(dirname(target), { recursive: true })
   await clearTarget(target)
 
-  onProgress(null, 'Moviendo la carpeta del servidor')
+  onProgress(null, t('core.mc.move.moving'))
   try {
     await rename(source, target)
     return { leftovers: false, copied: false }
@@ -120,7 +107,7 @@ export async function moveServerFolder(
       // La instancia sigue esperando su carpeta: se deja como estaba.
       await mkdir(target, { recursive: true })
       if (code === 'EPERM' || code === 'EACCES' || code === 'EBUSY') throw lockedError(source)
-      if (code === 'ENOENT') throw new Error(`La carpeta «${source}» ya no existe.`)
+      if (code === 'ENOENT') throw new Error(t('core.mc.move.gone', { folder: quote(source) }))
       throw err
     }
   }
@@ -157,7 +144,7 @@ export async function copyThenRemove(
         lastReport = now
         onProgress(
           copiedBytes / Math.max(1, listing.totalBytes),
-          `Copiando desde el otro disco: ${Math.round(copiedBytes / 1024 / 1024)} de ${totalMb} MB`
+          t('core.mc.move.copying', { copied: Math.round(copiedBytes / 1024 / 1024), total: totalMb })
         )
       }
     }
@@ -165,10 +152,7 @@ export async function copyThenRemove(
     // Lo copiado tiene que ser exactamente lo que había.
     const check = await listTree(temp)
     if (check.files.length !== listing.files.length || check.totalBytes !== listing.totalBytes) {
-      throw new Error(
-        'La copia no ha salido igual que la original (faltan ficheros o no ocupan lo mismo). ' +
-          'No se ha borrado nada: la carpeta sigue donde estaba.'
-      )
+      throw new Error(t('core.mc.move.mismatch'))
     }
     await rename(temp, target)
   } catch (err) {
@@ -179,7 +163,7 @@ export async function copyThenRemove(
     throw err
   }
 
-  onProgress(1, 'Copia completa. Borrando la carpeta original')
+  onProgress(1, t('core.mc.move.removingOriginal'))
   try {
     await rm(source, { recursive: true, force: false, maxRetries: 3 })
     return { leftovers: false, copied: true }

@@ -4,6 +4,7 @@ import * as paper from './paper'
 import * as fabric from './fabric'
 import * as forge from './forge'
 import * as neoforge from './neoforge'
+import { t } from '@shared/i18n'
 
 /**
  * Catálogo unificado (§5). Cruza el manifiesto de Mojang —que es quien manda en
@@ -110,7 +111,7 @@ export async function defaultVersionFor(distribution: Distribution): Promise<str
   const versions = await versionsFor(distribution)
   const pick = versions.find((v) => v.recommended) ?? versions[0]
   if (!pick) {
-    throw new Error(`No hay ninguna versión disponible para ${distribution}.`)
+    throw new Error(t('core.mc.versions.none', { distribution }))
   }
   return pick.minecraftVersion
 }

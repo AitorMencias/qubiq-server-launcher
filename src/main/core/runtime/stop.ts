@@ -2,6 +2,7 @@ import type { StopStrategy } from '../games/types'
 import { sendCtrlBreak } from '../system/consoleSignal'
 import { rconCommand } from '../net/rcon'
 import { webRconCommand } from '../net/webrcon'
+import { t } from '@shared/i18n'
 
 /**
  * Ejecuta la estrategia de parada de un juego. Solo PIDE el cierre: esperar a
@@ -21,7 +22,7 @@ export async function requestStop(strategy: StopStrategy, target: StopTarget): P
       target.writeStdin(`${strategy.command}\n`)
       return
     case 'ctrl-break':
-      if (!target.pid) throw new Error('El proceso del servidor no tiene PID.')
+      if (!target.pid) throw new Error(t('core.stop.noPid'))
       await sendCtrlBreak(target.pid)
       return
     case 'rcon':

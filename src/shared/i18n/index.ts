@@ -202,6 +202,11 @@ export function choice(value: string, key: string): { value: string; label: stri
   }) as { value: string; label: string }
 }
 
+/** Un nombre dentro de una frase, con las comillas del idioma: «Mi servidor» / “My server”. */
+export function quote(text: string): string {
+  return t('common.quoted', { text })
+}
+
 /** «A, B y C» / «A, B and C» / «A、B、C». */
 export function formatList(items: string[]): string {
   return new Intl.ListFormat(currentLocale(), { type: 'conjunction' }).format(items)

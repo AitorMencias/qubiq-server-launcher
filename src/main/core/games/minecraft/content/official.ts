@@ -12,6 +12,7 @@ import {
   officialPluginById
 } from '@shared/games/minecraft/officialPlugins'
 import { serverDir, ensureDir, gameResourcePath } from '../../../paths'
+import { quote, t } from '@shared/i18n'
 
 /** Jar o plantilla de un plugin oficial, dentro de `resources/minecraft/plugins/<id>/`. */
 function bundledPluginPath(pluginId: string, fileName: string): string {
@@ -46,10 +47,7 @@ async function bundled(plugin: OfficialPlugin): Promise<BundledOfficialPlugin> {
       await readFile(bundledPluginPath(plugin.id, 'plugin.json'), 'utf8')
     ) as BundledOfficialPlugin
   } catch {
-    throw new Error(
-      `La app no trae ${plugin.name}. Si es una instalación, vuelve a instalarla; ` +
-        'en desarrollo, lo baja «npm run plugins».'
-    )
+    throw new Error(t('core.mc.official.missing', { plugin: plugin.name }))
   }
 }
 
@@ -169,9 +167,9 @@ export async function bundledOfficialPlugins(): Promise<
 
 function requirePlugin(pluginId: string, distribution: Distribution): OfficialPlugin {
   const plugin = officialPluginById(pluginId)
-  if (!plugin) throw new Error(`No existe el plugin oficial "${pluginId}".`)
+  if (!plugin) throw new Error(t('core.mc.official.unknown', { id: quote(pluginId) }))
   if (!plugin.distributions.includes(distribution)) {
-    throw new Error(`${plugin.name} no es compatible con este tipo de servidor.`)
+    throw new Error(t('core.mc.official.incompatible', { plugin: plugin.name }))
   }
   return plugin
 }
@@ -189,7 +187,7 @@ export async function install(
 ): Promise<OfficialPluginStatus[]> {
   const plugin = requirePlugin(pluginId, distribution)
   const dir = pluginsDir(id, distribution)
-  if (!dir) throw new Error('Este tipo de servidor no admite plugins.')
+  if (!dir) throw new Error(t('core.mc.official.unsupported'))
 
   await ensureDir(dir)
   const own = await bundled(plugin)
@@ -243,7 +241,7 @@ export async function uninstall(
 ): Promise<OfficialPluginStatus[]> {
   const plugin = requirePlugin(pluginId, distribution)
   const dir = pluginsDir(id, distribution)
-  if (!dir) throw new Error('Este tipo de servidor no admite plugins.')
+  if (!dir) throw new Error(t('core.mc.official.unsupported'))
 
   const installed = await findInstalledJar(dir, plugin)
   if (installed) await rm(join(dir, installed), { force: true })
@@ -265,7 +263,7 @@ export async function writeConfig(
   const plugin = requirePlugin(pluginId, distribution)
   const path = configPath(id, distribution, plugin)
   if (!path || !(await exists(path))) {
-    throw new Error(`Todavía no hay configuración de ${plugin.name}. Instálalo primero.`)
+    throw new Error(t('core.mc.official.noConfig', { plugin: plugin.name }))
   }
 
   const config = await PluginConfigFile.load(path)
@@ -300,11 +298,7 @@ export async function writeConfig(
   // fichero es peor que no guardarlo, porque el usuario cree que sí.
   if (ignored.length > 0) {
     const labels = ignored.map((key) => labelFor(plugin, key)).join(', ')
-    throw new Error(
-      `No se pudo guardar: ${labels}. ` +
-        `Tu ${plugin.configFileName} no tiene esas opciones y la plantilla de la aplicación ` +
-        `tampoco, así que puede que el plugin haya cambiado de formato. El resto sí se ha guardado.`
-    )
+    throw new Error(t('core.mc.official.partialSave', { labels, file: plugin.configFileName }))
   }
 
   return listOfficial(id, distribution)

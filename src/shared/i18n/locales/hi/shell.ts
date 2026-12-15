@@ -58,7 +58,7 @@ export const shell: Translation<typeof source> = {
   'settings.back': 'वापस',
   'settings.language.title': 'भाषा',
   'settings.language.hint':
-    'पूरे इंटरफ़ेस की भाषा। गेम के नाम और तकनीकी शब्द (RCON, BepInEx…) अनुवादित नहीं होते। कुछ त्रुटि और इंस्टॉलेशन संदेश अभी भी स्पेनिश में दिखते हैं।',
+    'पूरे ऐप की भाषा, त्रुटि और इंस्टॉलेशन के संदेश समेत। गेम के नाम और तकनीकी शब्द (RCON, BepInEx…) अनुवादित नहीं होते, और हर सर्वर अपने कंसोल में जो लिखता है, वह वैसा ही दिखता है।',
   'settings.language.auto': 'स्वचालित: Windows वाली ({name})',
   'settings.mode.title': 'मोड',
   'settings.mode.hint':
@@ -144,6 +144,15 @@ export const shell: Translation<typeof source> = {
     'ऐप ये अपने प्लगइन इंस्टॉल करता है, हर एक का अपना सोर्स कोड और लाइसेंस है:',
   'settings.about.missingFile':
     'ऐप के पास {file} नहीं मिला। अगर यह इंस्टॉलेशन है तो इसे दोबारा इंस्टॉल करें; डेवलपमेंट में इसे “npm run build” बनाता है।',
+
+  'update.available': 'वर्शन {version} उपलब्ध है',
+  'update.hint': 'यह अपने आप इंस्टॉल नहीं होता: जब चाहें इसके पेज से डाउनलोड करें।',
+  'update.see': 'क्या नया है देखें',
+  'update.dismiss': 'इस वर्शन के बारे में फिर न बताएँ',
+  'settings.about.checkUpdates': 'नया वर्शन आने पर बताएँ',
+  'settings.about.checkUpdatesHelp':
+    'दिन में एक बार, ऐप खुलने पर, यह GitHub से पूछता है कि नवीनतम प्रकाशित वर्शन कौन-सा है। यह कुछ भी डाउनलोड या इंस्टॉल नहीं करता: सिर्फ़ बताता है।',
+  'settings.about.updateAvailable': 'नया वर्शन उपलब्ध है: {version}।',
 
   'relocation.movingTitle': 'QubiQ का डेटा ले जाया जा रहा है',
   'relocation.movingHint':

@@ -610,10 +610,10 @@ del cliente entre peticiones (ahora cada una hace su propio TLS).
 
 ## Futuro (fuera de esta hoja de ruta)
 
-- **Idiomas (0.11.0, hecho a medias a propósito):** la interfaz está en diez idiomas y hay una
-  pantalla de Configuración de la app con idioma, modo y carpeta de datos movible (ANALISIS.md
-  §19.29). Falta la segunda entrega: los mensajes del núcleo. **Cada juego nuevo trae sus textos en
-  los diez idiomas** desde el principio, como una parte más de la plantilla de las fases.
+- **Idiomas (0.11.0 y 1.1.0, hecho):** la interfaz está en diez idiomas y hay una pantalla de
+  Configuración de la app con idioma, modo y carpeta de datos movible (ANALISIS.md §19.29). Los
+  mensajes del núcleo llegaron en la 1.1.0 (§19.38). **Cada juego nuevo trae sus textos en los diez
+  idiomas** desde el principio, interfaz y núcleo, como una parte más de la plantilla de las fases.
 
 - **Juegos propuestos sin investigar** (lista en INVESTIGACION-JUEGOS.md §5): pasarán la misma criba
   y, si entran, seguirán la plantilla de las fases 2 a 7.

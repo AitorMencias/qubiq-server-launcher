@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FACTORIO_APP_ID } from '@shared/games/factorio/types'
+import { t } from '@shared/i18n'
 
 /**
  * Busca instalaciones de Factorio que ya estén en el equipo.
@@ -101,10 +102,7 @@ export async function findLocalFactorio(): Promise<LocalFactorio[]> {
 export async function inspectFactorioFolder(path: string): Promise<LocalFactorio> {
   const info = await describe(path)
   if (!info) {
-    throw new Error(
-      'En esa carpeta no está Factorio. Tiene que ser la que contiene «bin» y «data» ' +
-        `(por ejemplo, ...\\steamapps\\common\\Factorio, de la app ${FACTORIO_APP_ID}).`
-    )
+    throw new Error(t('core.fa.library.notFactorio', { appId: FACTORIO_APP_ID }))
   }
   return info
 }

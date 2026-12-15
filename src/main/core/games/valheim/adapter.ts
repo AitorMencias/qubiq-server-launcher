@@ -25,6 +25,7 @@ import { requireBranch, steamVersions } from '../steamVersions'
 import { isUdpPortInUse } from '../../net/network'
 import { queryInfo } from '../../net/a2s'
 import { steamRegistration } from '../../net/steamServers'
+import { t } from '@shared/i18n'
 
 /**
  * Valheim como juego del núcleo (fase 3 de la hoja de ruta multijuego).
@@ -86,8 +87,6 @@ const STOP_RETRY_MS = 15_000
  * («World save (5/5) done»): `waitForLog` mira lo que se ha enseñado, que ya
  * viene traducido por `parseLine`. Por eso la constante la comparten los dos.
  */
-const SAVED_TEXT = 'Mundo guardado.'
-const SAVED_PATTERN = /Mundo guardado/
 
 export function saveDirFor(id: string): string {
   return join(serverDir(id), SAVE_DIR)
@@ -165,9 +164,7 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
     // algo raro, el servidor arranca y no guarda, que es lo peor que puede
     // pasar. Se corta aquí, antes de crear nada.
     if (!/^[\w áéíóúñÁÉÍÓÚÑ.-]{1,40}$/.test(worldName)) {
-      throw new Error(
-        'El nombre del mundo solo puede llevar letras, números, espacios, puntos y guiones.'
-      )
+      throw new Error(t('core.vh.worldNameChars'))
     }
 
     // Que la contraseña esté dentro del nombre del servidor es un aviso del
@@ -176,9 +173,7 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
       options.password.length > 0 &&
       name.toLowerCase().includes(options.password.toLowerCase())
     ) {
-      throw new Error(
-        'La contraseña no puede estar dentro del nombre del servidor: cualquiera que lo vea la sabría.'
-      )
+      throw new Error(t('core.vh.passwordInName'))
     }
 
     const data: ValheimData = {
@@ -201,10 +196,10 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
   },
 
   async install(manifest, onProgress) {
-    onProgress('steamcmd', null, 'Preparando SteamCMD')
+    onProgress('steamcmd', null, t('core.steamcmd.preparingShort'))
     await ensureSteamCmd((detail) => onProgress('steamcmd', null, detail))
 
-    onProgress('download', null, 'Descargando Valheim de Steam (unos 2 GB la primera vez)')
+    onProgress('download', null, t('core.vh.install.downloading'))
     const result = await appUpdate({
       appId: VALHEIM_APP_ID,
       installDir: serverDir(manifest.id),
@@ -212,7 +207,7 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
       onProgress: (progress, label) => {
         const gb = (bytes: number): string => (bytes / 1024 ** 3).toFixed(1)
         const detail =
-          progress.total > 0 ? `${label} · ${gb(progress.done)} de ${gb(progress.total)} GB` : label
+          progress.total > 0 ? t('core.steamcmd.progress', { label, done: gb(progress.done), total: gb(progress.total) }) : label
         onProgress('download', progress.fraction, detail)
       }
     })
@@ -221,7 +216,7 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
     // arranque, y tarda medio minuto largo. Arrancarlo ahora solo para eso
     // duplicaría la espera sin dar nada a cambio (a diferencia de Satisfactory,
     // donde el primer arranque es lo que deja el servidor reclamado).
-    onProgress('done', 1, 'Servidor listo')
+    onProgress('done', 1, t('core.install.done'))
     return { buildId: result.buildId ?? undefined, branch: result.branch }
   },
 
@@ -251,20 +246,14 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
   async launch(manifest) {
     const command = executablePath(manifest.id)
     if (!(await exists(command))) {
-      throw new Error(
-        'Falta el ejecutable del servidor. Reinstálalo desde Configuración → Servidor.'
-      )
+      throw new Error(t('core.vh.missingExe'))
     }
 
     // El de consulta es el siguiente al de juego y no se puede mover: si está
     // pillado, el servidor arranca pero nadie lo encuentra.
     const query = queryPortFor(manifest.port)
     if (await isUdpPortInUse(query)) {
-      throw new Error(
-        `El puerto ${query}, que Valheim usa siempre para que le pregunten por el servidor, ` +
-          `está ocupado. Es el siguiente al del juego (${manifest.port}) y no se puede cambiar por ` +
-          'separado: elige otro puerto de juego en Configuración → Conexión.'
-      )
+      throw new Error(t('core.vh.queryPortBusy', { query, port: manifest.port }))
     }
 
     return {
@@ -328,7 +317,7 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
     const intervalMs = Math.max(manifest.data.saveIntervalSeconds, MIN_SAVE_INTERVAL_SECONDS) * 1000
     // Un poco más de lo que tarda en tocarle guardar, para no fallar por unos
     // segundos cuando la copia programada cae justo antes de un guardado.
-    return supervisor.waitForLog(SAVED_PATTERN, intervalMs + 30_000)
+    return supervisor.waitForSave(intervalMs + 30_000)
   },
 
   /**
@@ -372,7 +361,7 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
           versionName: manifest.data.gameVersion,
           latencyMs: Date.now() - start
         }
-      : { ok: false, error: 'El servidor no tiene abierto su puerto de juego.' }
+      : { ok: false, error: t('core.vh.gamePortClosed') }
   },
 
   /**
@@ -388,10 +377,7 @@ export const valheimAdapter: GameAdapter<ValheimManifest, ValheimCreateRequest> 
     if (!registration.registered) {
       return {
         reachable: false,
-        error:
-          'Steam no tiene registrado ningún servidor de Valheim en tu dirección. Si no has marcado ' +
-          '«aparecer en la lista de Steam», es lo normal: esa comprobación solo funciona con los ' +
-          'servidores publicados. La prueba de verdad es que entre alguien de otra red.'
+        error: t('core.vh.notListed')
       }
     }
     return { reachable: true }
@@ -452,7 +438,7 @@ export function parseLine(raw: string): ParsedEvent {
   // esperando tres minutos a una línea que no llega nunca. Buscando solo la de
   // Steam, un servidor con crossplay se quedaría «Arrancando» para siempre.
   if (/Opened (Steam|PlayFab) server/i.test(clean)) {
-    return { level: 'info', text: 'Mundo cargado. El servidor ya acepta jugadores.', ready: true }
+    return { level: 'info', text: t('core.vh.log.ready'), ready: true }
   }
 
   // El código de crossplay: es la única forma de entrar cuando no hay puertos
@@ -461,7 +447,7 @@ export function parseLine(raw: string): ParsedEvent {
   if (code) {
     return {
       level: 'info',
-      text: `Código para entrar con crossplay: ${code[1]}`,
+      text: t('core.vh.log.joinCode', { code: code[1] }),
       joinCode: code[1]
     }
   }
@@ -479,18 +465,18 @@ export function parseLine(raw: string): ParsedEvent {
   if (joined) {
     return {
       level: 'info',
-      text: `Alguien ha entrado (Steam ${joined[1]})`,
+      text: t('core.vh.log.joined', { id: joined[1] }),
       playerJoined: joined[1]
     }
   }
 
   const left = /Closing socket (\d+)/i.exec(clean)
   if (left) {
-    return { level: 'info', text: `Alguien se ha ido (Steam ${left[1]})`, playerLeft: left[1] }
+    return { level: 'info', text: t('core.vh.log.left', { id: left[1] }), playerLeft: left[1] }
   }
 
   if (/World save \(5\/5\) done/i.test(clean)) {
-    return { level: 'info', text: SAVED_TEXT, saved: true }
+    return { level: 'info', text: t('core.vh.log.saved'), saved: true }
   }
 
   // BepInEx escribe sus primeras líneas por la salida estándar, así que llegan
@@ -502,28 +488,24 @@ export function parseLine(raw: string): ParsedEvent {
   // pestaña de mods (`mods.readLoaderLog`).
   const cargador = /^\[\w+\s*:\s*BepInEx\]\s*BepInEx ([\d.]+)/.exec(clean)
   if (cargador) {
-    return { level: 'info', text: `Cargador de mods BepInEx ${cargador[1]} en marcha.` }
+    return { level: 'info', text: t('core.vh.log.bepinex', { version: cargador[1] }) }
   }
 
   if (/Could not parse '(.+?)' as a world modifier preset/i.test(clean)) {
     return {
       level: 'warn',
-      text: `El juego no ha entendido la dificultad elegida (${clean}). Se queda con la que tuviera el mundo.`
+      text: t('core.vh.log.badDifficulty', { value: clean })
     }
   }
 
   if (/VC\+\+ Redistributables/i.test(clean)) {
     return {
       level: 'error',
-      text:
-        'A Windows le falta el componente Visual C++ de Microsoft, que Valheim necesita para el ' +
-        'crossplay. Instálalo desde la web de Microsoft y vuelve a arrancar el servidor.',
+      text: t('core.vh.log.vcredist'),
       diagnosis: {
         code: 'missing-vcredist',
-        title: 'Falta un componente de Windows',
-        detail:
-          'Valheim necesita Visual C++ Redistributable de Microsoft para el crossplay. Se descarga ' +
-          'gratis de la web de Microsoft; después, vuelve a arrancar el servidor.'
+        title: t('core.vh.diag.vcredistTitle'),
+        detail: t('core.vh.diag.vcredistDetail')
       }
     }
   }
@@ -537,10 +519,8 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/Failed to bind|Address already in use|socket.*in use/i.test(recent)) {
     return {
       code: 'port-in-use',
-      title: 'El puerto ya está ocupado',
-      detail:
-        'Otro programa está usando el puerto del servidor, o el siguiente, que Valheim usa para ' +
-        'las consultas. Cambia el puerto en Configuración → Conexión o cierra lo que lo esté usando.',
+      title: t('core.vh.diag.portTitle'),
+      detail: t('core.vh.diag.portDetail'),
       action: { kind: 'change-port' }
     }
   }
@@ -548,38 +528,31 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/VC\+\+ Redistributables|PlayFabParty/i.test(recent)) {
     return {
       code: 'missing-vcredist',
-      title: 'Falta un componente de Windows',
-      detail:
-        'Valheim necesita Visual C++ Redistributable de Microsoft para el crossplay, y no está ' +
-        'instalado. Se descarga gratis de la web de Microsoft. Mientras tanto, puedes desactivar ' +
-        'el crossplay en Configuración → Ajustes.'
+      title: t('core.vh.diag.vcredistTitle'),
+      detail: t('core.vh.diag.vcredistExit')
     }
   }
 
   if (/out of memory|Failed to allocate/i.test(recent)) {
     return {
       code: 'out-of-memory',
-      title: 'El equipo se ha quedado sin memoria',
-      detail:
-        'Valheim pide poco, pero si tienes otros servidores o el propio juego abiertos puede no ' +
-        'quedar sitio. Cierra algo y vuelve a arrancarlo.'
+      title: t('core.vh.diag.memoryTitle'),
+      detail: t('core.vh.diag.memoryDetail')
     }
   }
 
   if (/Exception|Fatal/i.test(recent)) {
     return {
       code: 'game-crash',
-      title: 'El servidor ha fallado',
-      detail:
-        'El juego se ha cerrado por un error interno. Si se repite, reinstálalo desde ' +
-        'Configuración → Servidor: comprueba los ficheros sin volver a descargarlo todo.'
+      title: t('core.vh.diag.crashedTitle'),
+      detail: t('core.vh.diag.crashedDetail')
     }
   }
 
   return {
     code: 'unknown-exit',
-    title: 'El servidor se cerró inesperadamente',
-    detail: `Código de salida ${code}. Mira las últimas líneas de la consola para ver qué pasó.`
+    title: t('core.vh.diag.unknownTitle'),
+    detail: t('core.vh.diag.unknownDetail', { code: String(code) })
   }
 }
 

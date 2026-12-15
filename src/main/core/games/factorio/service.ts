@@ -11,6 +11,7 @@ import type { GameHost } from '../minecraft/service'
 import { rconCommand } from '../../net/rcon'
 import { dataDirFor, savePathFor } from './adapter'
 import { childPath } from '../../paths'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Operaciones exclusivas de Factorio: partidas y moderación.
@@ -52,9 +53,9 @@ function mergeNames(...groups: string[][]): string[] {
 export function createFactorioService(host: GameHost) {
   async function requireManifest(id: string): Promise<FactorioManifest> {
     const manifest = await host.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
     if (manifest.game !== 'factorio') {
-      throw new Error('Esta operación solo existe para servidores de Factorio.')
+      throw new Error(t('core.fa.onlyFactorio'))
     }
     return manifest
   }
@@ -161,10 +162,10 @@ export function createFactorioService(host: GameHost) {
      */
     async restoreAutosave(id: string, name: string): Promise<void> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'recuperar un autoguardado')
+      host.assertStopped(id, 'restoreAutosave')
       const from = childPath(join(dataDirFor(id), 'saves'), `${name}.zip`)
       await stat(from).catch(() => {
-        throw new Error(`No existe el autoguardado «${name}».`)
+        throw new Error(t('core.fa.autosave.missing', { name: quote(name) }))
       })
       await host.createBackup(id, `Antes de recuperar ${name}`, true)
       await copyFile(from, savePathFor(id, manifest.data.saveName))
@@ -173,9 +174,9 @@ export function createFactorioService(host: GameHost) {
     async deleteSave(id: string, name: string): Promise<void> {
       const manifest = await requireManifest(id)
       if (name === manifest.data.saveName) {
-        throw new Error('Esa es la partida que juega el servidor: no se puede borrar.')
+        throw new Error(t('core.fa.save.inUse'))
       }
-      host.assertStopped(id, 'borrar una partida')
+      host.assertStopped(id, 'deleteSave')
       await rm(childPath(join(dataDirFor(id), 'saves'), `${name}.zip`), { force: true })
     },
 
@@ -228,7 +229,7 @@ export function createFactorioService(host: GameHost) {
     async addToList(id: string, kind: FactorioListKind, player: string): Promise<string[]> {
       const manifest = await requireManifest(id)
       const name = player.trim()
-      if (name.length === 0) throw new Error('Hay que decir a quién.')
+      if (name.length === 0) throw new Error(t('core.fa.mod.whoMissing'))
 
       if (await isLive(manifest)) {
         await rcon(manifest, kind === 'admin' ? `/promote ${name}` : `/banlist add ${name}`)
@@ -267,7 +268,7 @@ export function createFactorioService(host: GameHost) {
       )
       // El servidor contesta en cristiano cuando no puede: «El jugador X no existe.»
       if (/no existe|does not exist/i.test(answer)) {
-        throw new Error(`${player} no está conectado.`)
+        throw new Error(t('core.fa.mod.notConnected', { player }))
       }
       host.journal(id, {
         kind: 'moderation',

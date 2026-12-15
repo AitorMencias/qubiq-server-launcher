@@ -7,6 +7,7 @@ import {
   resolveChanges,
   type EditableDocument
 } from './common'
+import { t } from '@shared/i18n'
 
 /**
  * `.properties` de mods, con las mismas reglas que `KeyValueFile`: se cambia el
@@ -64,7 +65,7 @@ export function parseProperties(content: string): EditableDocument {
           type: 'text',
           value: value.replace(/\\$/, '…'),
           editable: false,
-          readOnlyReason: 'ocupa varias líneas',
+          readOnlyReason: t('core.config.ro.multiLineProperty'),
           description
         },
         line: i,

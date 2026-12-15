@@ -3,6 +3,7 @@ import { access, readdir, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import type { InstallContext, LaunchPlan } from './types'
 import { defaultJvmArgs } from './jvmArgs'
+import { t } from '@shared/i18n'
 
 /**
  * Lo que comparten Forge y NeoForge (§6, §15.1): un instalador oficial que se
@@ -102,7 +103,7 @@ export function runInstaller(ctx: InstallContext, installerPath: string, name: s
     child.stderr.on('data', capture)
 
     child.on('error', (err) => {
-      reject(new Error(`No se pudo ejecutar el instalador de ${name}: ${err.message}`))
+      reject(new Error(t('core.mc.installer.runFailed', { name, message: err.message })))
     })
 
     child.on('close', (code) => {
@@ -112,7 +113,7 @@ export function runInstaller(ctx: InstallContext, installerPath: string, name: s
       }
       const tail = output.trim().split(/\r?\n/).slice(-15).join('\n')
       reject(
-        new Error(`El instalador de ${name} terminó con código ${code}.\n` + `Últimas líneas:\n${tail}`)
+        new Error(t('core.mc.installer.exitCode', { name, code: String(code), tail }))
       )
     })
 
@@ -122,9 +123,5 @@ export function runInstaller(ctx: InstallContext, installerPath: string, name: s
 
 /** El mensaje de cuando el instalador dice que ha ido bien pero no ha dejado nada. */
 export function nothingInstalledError(name: string): Error {
-  return new Error(
-    `El instalador de ${name} terminó pero no generó ni argfile ni jar ejecutable. ` +
-      'Suele deberse a que el antivirus bloqueó la escritura o a que la descarga ' +
-      'de librerías se cortó. Revisa launcher.log e inténtalo de nuevo.'
-  )
+  return new Error(t('core.mc.installer.noOutput', { name }))
 }

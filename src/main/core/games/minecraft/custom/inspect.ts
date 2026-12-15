@@ -10,6 +10,7 @@ import type {
 import { dataRoot } from '../../../paths'
 import { PropertiesFile } from '../config/properties'
 import * as neoforge from '../versions/neoforge'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Servidores a medida: reconocer una carpeta antes de traerla (§19.x).
@@ -139,19 +140,17 @@ export async function describeStartFile(folder: string, path: string): Promise<S
   const full = resolve(folder, path)
   const rel = relative(resolve(folder), full)
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
-    throw new Error('El archivo de inicio tiene que estar dentro de la carpeta del servidor.')
+    throw new Error(t('core.mc.start.outside'))
   }
   const ext = extname(full).toLowerCase()
   if (!SCRIPT_EXTENSIONS.includes(ext) && ext !== '.jar') {
-    throw new Error('El archivo de inicio tiene que ser un .bat, un .cmd o un .jar.')
+    throw new Error(t('core.mc.start.badType'))
   }
   if (isGeneratedCopy(basename(full))) {
-    throw new Error(
-      `«${basename(full)}» lo hace QubiQ en cada arranque a partir del original. Elige el original.`
-    )
+    throw new Error(t('core.mc.start.generated', { file: quote(basename(full)) }))
   }
   const info = await stat(full).catch(() => null)
-  if (!info?.isFile()) throw new Error(`No existe el archivo de inicio «${rel}».`)
+  if (!info?.isFile()) throw new Error(t('core.mc.start.missing', { file: quote(rel) }))
 
   const kind = ext === '.jar' ? 'jar' : 'script'
   const hasJvmArgsFile = await exists(join(folder, 'user_jvm_args.txt'))
@@ -350,32 +349,29 @@ function isInside(child: string, parent: string): boolean {
 
 /** Por qué no se puede traer esa carpeta. Vacío si se puede. */
 export async function folderProblems(folder: string): Promise<string[]> {
-  if (!isAbsolute(folder)) return ['La ruta de la carpeta no es completa.']
+  if (!isAbsolute(folder)) return [t('core.mc.folder.notAbsolute')]
 
   const info = await lstat(folder).catch(() => null)
-  if (!info) return ['Esa carpeta no existe.']
-  if (info.isSymbolicLink()) return ['Esa carpeta es un acceso directo a otra. Elige la carpeta de verdad.']
-  if (!info.isDirectory()) return ['Eso no es una carpeta.']
+  if (!info) return [t('core.mc.folder.missing')]
+  if (info.isSymbolicLink()) return [t('core.mc.folder.link')]
+  if (!info.isDirectory()) return [t('core.mc.folder.notFolder')]
 
   const full = resolve(folder).toLowerCase()
-  if (parse(full).root === full) return ['No se puede traer un disco entero. Elige la carpeta del servidor.']
+  if (parse(full).root === full) return [t('core.mc.folder.drive')]
 
   const problems: string[] = []
   const data = resolve(dataRoot()).toLowerCase()
   if (isInside(full, data)) {
-    problems.push('Esa carpeta ya es de QubiQ.')
+    problems.push(t('core.mc.folder.isQubiq'))
   } else if (isInside(data, full)) {
-    problems.push('Esa carpeta contiene los datos de QubiQ. Elige la carpeta del servidor, no una que la contenga.')
+    problems.push(t('core.mc.folder.containsQubiq'))
   }
 
   if (
     PERSONAL_FOLDERS.has(basename(full)) ||
     protectedFolders().some((p) => isInside(p, full))
   ) {
-    problems.push(
-      'Es una carpeta personal o del sistema (Escritorio, Documentos, Descargas...). ' +
-        'Elige la carpeta del servidor, no la que lo contiene: se va a mover entera.'
-    )
+    problems.push(t('core.mc.folder.personal'))
   }
   return problems
 }
@@ -457,12 +453,9 @@ export async function inspectFolder(folder: string): Promise<ImportInspection> {
     root.includes('eula.txt') ||
     (startFiles.length > 0 && (detected.distribution !== null || contentFolder !== null))
   if (!looksLikeServer) {
-    problems.push(
-      'No parece un servidor de Minecraft: no tiene server.properties, eula.txt ni nada que ' +
-        'lo arranque. Elige la carpeta donde está el run.bat (o el .jar) del servidor.'
-    )
+    problems.push(t('core.mc.folder.notMinecraft'))
   } else if (startFiles.length === 0) {
-    problems.push('No hay ningún .bat, .cmd ni .jar en la carpeta con el que arrancarlo.')
+    problems.push(t('core.mc.folder.noStart'))
   }
 
   return {

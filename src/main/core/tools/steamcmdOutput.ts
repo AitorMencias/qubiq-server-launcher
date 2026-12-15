@@ -1,4 +1,5 @@
 import { parseVdf, vdfGet, type VdfValue } from '../formats/vdf'
+import { t, type MessageKey } from '@shared/i18n'
 
 /**
  * Interpretación de lo que escribe SteamCMD. Funciones puras, probadas en el
@@ -62,13 +63,14 @@ export function parseProgressLine(line: string): SteamCmdProgress | null {
   }
 }
 
-export const PHASE_LABELS: Record<SteamCmdPhase, string> = {
-  preparing: 'Preparando la descarga',
-  preallocating: 'Reservando espacio en disco',
-  downloading: 'Descargando',
-  verifying: 'Comprobando los ficheros',
-  committing: 'Aplicando la instalación',
-  other: 'Instalando'
+/** El nombre de cada fase en el idioma de la app (con `t()` al enseñarlo). */
+export const PHASE_LABELS: Record<SteamCmdPhase, MessageKey> = {
+  preparing: 'core.steamcmd.phase.preparing',
+  preallocating: 'core.steamcmd.phase.preallocating',
+  downloading: 'core.steamcmd.phase.downloading',
+  verifying: 'core.steamcmd.phase.verifying',
+  committing: 'core.steamcmd.phase.committing',
+  other: 'core.steamcmd.phase.other'
 }
 
 export interface SteamCmdError {
@@ -93,18 +95,18 @@ const RETRYABLE = [/missing configuration/i, /no connection/i, /timeout/i, /serv
 
 function explain(reason: string): string {
   if (/no subscription/i.test(reason)) {
-    return 'Steam no permite descargar este servidor sin iniciar sesión con una cuenta.'
+    return t('core.steamcmd.noSubscription')
   }
   if (/disk|space/i.test(reason)) {
-    return 'No hay espacio suficiente en el disco para instalar el servidor.'
+    return t('core.steamcmd.noSpace')
   }
   if (/no connection|timeout|service unavailable/i.test(reason)) {
-    return 'No se pudo conectar con Steam. Revisa la conexión a internet y vuelve a intentarlo.'
+    return t('core.steamcmd.noConnection')
   }
   if (/missing configuration/i.test(reason)) {
-    return 'Steam no llegó a enviar los datos del servidor. Vuelve a intentarlo en unos minutos.'
+    return t('core.steamcmd.missingConfig')
   }
-  return `Steam no pudo instalar el servidor (${reason}).`
+  return t('core.steamcmd.installFailed', { reason })
 }
 
 /**
@@ -125,23 +127,19 @@ export function loginProblem(stdout: string, exitCode: number | null): SteamLogi
   if (/Two.factor code mismatch|Invalid Login Auth Code|Account Logon Denied/i.test(stdout)) {
     return {
       kind: 'guard',
-      message:
-        'Steam pide el código de Steam Guard. Míralo en la aplicación de Steam del móvil o en ' +
-        'tu correo y vuelve a intentarlo.'
+      message: t('core.steamcmd.login.guard')
     }
   }
   if (/Rate Limit Exceeded/i.test(stdout)) {
     return {
       kind: 'rate-limit',
-      message:
-        'Steam ha bloqueado los intentos de entrar durante un rato por haber fallado varias veces. ' +
-        'Espera unos minutos y vuelve a probar.'
+      message: t('core.steamcmd.login.rateLimit')
     }
   }
   if (/Invalid Password|Password:.*FAILED|ERROR \(InvalidPassword\)/i.test(stdout)) {
     return {
       kind: 'password',
-      message: 'Steam no acepta ese usuario y esa contraseña. Compruébalos y vuelve a intentarlo.'
+      message: t('core.steamcmd.login.password')
     }
   }
   // Entrar de verdad deja siempre esta línea; si no está y no hubo un error
@@ -151,7 +149,7 @@ export function loginProblem(stdout: string, exitCode: number | null): SteamLogi
   if (exitCode === 0) return null
   return {
     kind: 'other',
-    message: `Steam no pudo iniciar sesión (código ${exitCode}). Vuelve a intentarlo.`
+    message: t('core.steamcmd.login.other', { code: String(exitCode) })
   }
 }
 
@@ -188,9 +186,7 @@ export function interpretRun(stdout: string, exitCode: number | null): SteamCmdO
       error: {
         reason: `state 0x${state[1]}`,
         retryable: true,
-        message:
-          'Steam dejó la instalación a medias al cambiar de versión. ' +
-          'Vuelve a intentarlo: suele arreglarse solo.'
+        message: t('core.steamcmd.halfway')
       }
     }
   }
@@ -204,9 +200,7 @@ export function interpretRun(stdout: string, exitCode: number | null): SteamCmdO
     error: {
       reason: `exit ${exitCode}`,
       retryable: false,
-      message:
-        `SteamCMD terminó con un error (código ${exitCode}). Si tienes antivirus, ` +
-        'comprueba que no lo esté bloqueando.'
+      message: t('core.steamcmd.exitError', { code: String(exitCode) })
     }
   }
 }
@@ -386,9 +380,9 @@ export function interpretWorkshop(stdout: string, exitCode: number | null): Work
     return {
       ok: false,
       error: {
-        reason: 'no empezó',
+        reason: 'not started',
         retryable: false,
-        message: 'Eso no parece el identificador de un mod del taller de Steam.'
+        message: t('core.workshop.badId')
       }
     }
   }
@@ -396,23 +390,23 @@ export function interpretWorkshop(stdout: string, exitCode: number | null): Work
   return {
     ok: false,
     error: {
-      reason: `código ${exitCode}`,
+      reason: `exit ${exitCode}`,
       retryable: true,
-      message: `Steam no pudo descargar el mod (código ${exitCode}). Vuelve a intentarlo.`
+      message: t('core.workshop.failedCode', { code: String(exitCode) })
     }
   }
 }
 
 function explainWorkshop(reason: string): string {
   if (/file not found/i.test(reason)) {
-    return 'En el taller de Steam no hay ningún mod con ese identificador. Comprueba el enlace.'
+    return t('core.workshop.notFound')
   }
   if (/no match/i.test(reason)) {
-    return 'Ese mod del taller es de otro juego, no de este.'
+    return t('core.workshop.otherGame')
   }
-  if (/disk|space/i.test(reason)) return 'No hay espacio suficiente en el disco para el mod.'
+  if (/disk|space/i.test(reason)) return t('core.workshop.noSpace')
   if (/no connection|timeout|service unavailable/i.test(reason)) {
-    return 'No se pudo conectar con Steam. Revisa la conexión a internet y vuelve a intentarlo.'
+    return t('core.steamcmd.noConnection')
   }
-  return `Steam no pudo descargar el mod (${reason}).`
+  return t('core.workshop.failed', { reason })
 }

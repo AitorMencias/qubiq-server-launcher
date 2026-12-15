@@ -12,6 +12,7 @@ import { RemoteLinkPanel } from './RemoteLinkPanel'
 import { RemoteServerPanel } from './RemoteServerPanel'
 import { RemoteLinkGroup } from './RemoteLinkParts'
 import type { RemoteLinksState } from '@shared/remote'
+import type { AppUpdate } from '@shared/appUpdate'
 import { SettingsScreen } from './SettingsScreen'
 import { applyDocumentLanguage, t } from './i18n'
 
@@ -63,6 +64,9 @@ export function App({ initialLanguage, systemLanguage }: Props): React.JSX.Eleme
   const [linking, setLinking] = useState(false)
   /** Lo que queda que decir tras quitar una conexión (que allí sigue apuntado). */
   const [linkNotice, setLinkNotice] = useState<{ text: string; warn: boolean } | null>(null)
+  /** Versión nueva publicada que avisar (1.1.0). Solo se avisa: no se instala nada. */
+  const [update, setUpdate] = useState<AppUpdate | null>(null)
+  const [checkUpdates, setCheckUpdates] = useState(true)
 
   const refresh = useCallback(async () => {
     try {
@@ -88,9 +92,27 @@ export function App({ initialLanguage, systemLanguage }: Props): React.JSX.Eleme
       .then((settings) => {
         setMode(settings.uiMode)
         setChosenLanguage(settings.language)
+        setCheckUpdates(settings.checkUpdates !== false)
       })
       .catch(() => undefined)
+    // Pregunta a GitHub como mucho una vez al día; sin red, no dice nada.
+    void window.qubiq.appUpdate
+      .check()
+      .then(setUpdate)
+      .catch(() => undefined)
   }, [])
+
+  async function changeCheckUpdates(enabled: boolean): Promise<void> {
+    setCheckUpdates(enabled)
+    if (!enabled) setUpdate(null)
+    await window.qubiq.settings.update({ checkUpdates: enabled }).catch(() => undefined)
+    if (enabled) setUpdate(await window.qubiq.appUpdate.check().catch(() => null))
+  }
+
+  function dismissUpdate(version: string): void {
+    setUpdate(null)
+    void window.qubiq.appUpdate.dismiss(version).catch(() => undefined)
+  }
 
   function changeMode(next: UiMode): void {
     setMode(next)
@@ -283,6 +305,25 @@ export function App({ initialLanguage, systemLanguage }: Props): React.JSX.Eleme
         </div>
 
         <div className="sidebar-footer">
+          {update && (
+            <div className="update-notice">
+              <div className="update-notice-head">
+                <strong>{t('update.available', { version: update.version })}</strong>
+                <button
+                  className="update-notice-close"
+                  title={t('update.dismiss')}
+                  aria-label={t('update.dismiss')}
+                  onClick={() => dismissUpdate(update.version)}
+                >
+                  ×
+                </button>
+              </div>
+              <p>{t('update.hint')}</p>
+              <button onClick={() => void window.qubiq.system.openExternal(update.url).catch(() => undefined)}>
+                {t('update.see')}
+              </button>
+            </div>
+          )}
           <button className="primary" onClick={startCreate}>
             {t('app.createServer')}
           </button>
@@ -342,6 +383,9 @@ export function App({ initialLanguage, systemLanguage }: Props): React.JSX.Eleme
             language={chosenLanguage}
             systemLanguage={systemLanguage}
             onLanguageChange={changeLanguage}
+            checkUpdates={checkUpdates}
+            onCheckUpdatesChange={(enabled) => void changeCheckUpdates(enabled)}
+            update={update}
             onClose={() => setShowSettings(false)}
           />
         )}

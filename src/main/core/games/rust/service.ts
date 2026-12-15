@@ -44,6 +44,7 @@ import {
 import { parsePlayerList, rustRcon } from './rcon'
 import { currentMap, mapsOnDisk, wipeFiles, wipeTargets } from './wipe'
 import * as mods from './mods'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Operaciones exclusivas de Rust.
@@ -74,8 +75,8 @@ const WATCH_EVERY_MS = 10 * 60_000
 export function createRustService(host: RustHost) {
   async function requireManifest(id: string): Promise<RustManifest> {
     const manifest = await host.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
-    if (manifest.game !== 'rust') throw new Error('Esta operación solo existe para servidores de Rust.')
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
+    if (manifest.game !== 'rust') throw new Error(t('core.rust.onlyRust'))
     return manifest
   }
 
@@ -123,7 +124,7 @@ export function createRustService(host: RustHost) {
   async function steamIdOf(manifest: RustManifest, player: string): Promise<{ steamId: string; name: string }> {
     if (validSteamId(player)) return { steamId: player, name: player }
     const found = (await players(manifest)).find((p) => p.name === player)
-    if (!found) throw new Error(`«${player}» ya no está en el servidor.`)
+    if (!found) throw new Error(t('core.rust.playerGone', { player: quote(player) }))
     return found
   }
 
@@ -156,7 +157,7 @@ export function createRustService(host: RustHost) {
       const sizeBytes = await pathsSize(id, ref.id, ref.paths, ref.enabled)
       const problem =
         ref.enabled && sizeBytes === 0
-          ? 'No está en la carpeta de plugins. ¿Se ha borrado a mano?'
+          ? t('core.rust.plugin.missingOnDisk')
           : undefined
       entries.push({ ...ref, sizeBytes, ...(problem ? { problem } : {}) })
     }
@@ -172,9 +173,7 @@ export function createRustService(host: RustHost) {
         paths: [mods.pluginPath(name)],
         addedAt: '',
         sizeBytes: await mods.fileSize(join(serverDir(id), ...mods.pluginPath(name).split('/'))),
-        problem:
-          'Lo has puesto tú en la carpeta, no desde uMod. Oxide lo carga igual y se puede apagar o ' +
-          'quitar desde aquí, pero la app no sabe de dónde viene y no puede avisar de versiones nuevas.'
+        problem: t('core.rust.plugin.manualHelp')
       })
     }
 
@@ -185,10 +184,7 @@ export function createRustService(host: RustHost) {
         version: oxide?.version ?? null,
         ...(oxide?.pending
           ? {
-              problem:
-                'La última actualización de Rust ha quitado Oxide y todavía no ha salido la versión ' +
-                'para este mes. Mientras tanto el servidor funciona, pero sin plugins. Vuelve a mirar ' +
-                'en unas horas: en cuanto salga, se pone de un botón.'
+              problem: t('core.rust.oxide.waiting')
             }
           : {})
       },
@@ -198,11 +194,11 @@ export function createRustService(host: RustHost) {
 
   async function putOxide(id: string, onProgress?: (detail: string) => void): Promise<void> {
     const manifest = await requireManifest(id)
-    host.assertStopped(id, 'poner Oxide')
+    host.assertStopped(id, 'installOxide')
     if ((manifest.data.branch ?? DEFAULT_BRANCH) !== DEFAULT_BRANCH) {
-      throw new Error('Oxide solo se instala sobre la versión de siempre de Rust, no sobre ramas de prueba.')
+      throw new Error(t('core.rust.oxide.onlyPublic'))
     }
-    onProgress?.('Buscando la Oxide de esta versión de Rust')
+    onProgress?.(t('core.rust.oxide.finding'))
     const release = await mods.latestOxide()
     const fits = mods.oxideFits(
       release,
@@ -240,7 +236,7 @@ export function createRustService(host: RustHost) {
     const manifest = await requireManifest(id)
     if (pluginsOf(manifest).some((p) => p.id.toLowerCase() === name.toLowerCase())) return
 
-    onProgress?.(`Descargando ${name} de uMod`)
+    onProgress?.(t('core.rust.umod.downloading', { name }))
     const plugin = await mods.downloadPlugin(id, name)
     const ref: ModRef = {
       id: plugin.name,
@@ -271,7 +267,7 @@ export function createRustService(host: RustHost) {
     return {
       id: name,
       name,
-      version: (await mods.installedPluginVersion(id, name)) ?? 'puesto a mano',
+      version: (await mods.installedPluginVersion(id, name)) ?? t('core.rust.plugin.manual'),
       enabled: true,
       dependency: false,
       paths: [mods.pluginPath(name)],
@@ -284,7 +280,7 @@ export function createRustService(host: RustHost) {
   const wiping = new Set<string>()
 
   async function wipe(id: string, options: RustWipeOptions): Promise<RustMapView> {
-    if (wiping.has(id)) throw new Error('Ya hay un borrado en marcha en este servidor.')
+    if (wiping.has(id)) throw new Error(t('core.rust.wipe.inProgress'))
     wiping.add(id)
     const progress = (detail: string): void => host.emitProgress(id, 'wipe', detail)
     try {
@@ -295,43 +291,43 @@ export function createRustService(host: RustHost) {
 
       if (options.worldSize !== undefined) {
         if (options.worldSize < MIN_WORLD_SIZE || options.worldSize > MAX_WORLD_SIZE) {
-          throw new Error(`El tamaño del mapa tiene que estar entre ${MIN_WORLD_SIZE} y ${MAX_WORLD_SIZE} metros.`)
+          throw new Error(t('core.rust.sizeRange', { min: MIN_WORLD_SIZE, max: MAX_WORLD_SIZE }))
         }
       }
       if (options.seed !== undefined && (!Number.isInteger(options.seed) || options.seed < 1 || options.seed > MAX_SEED)) {
-        throw new Error(`La semilla tiene que ser un número entre 1 y ${MAX_SEED}.`)
+        throw new Error(t('core.rust.seedRange', { max: MAX_SEED }))
       }
 
       const wasRunning = host.isRunning(id)
       if (wasRunning) {
         // Quien esté jugando se entera antes de que se le corte.
-        await rustRcon(manifest, `global.say ${consoleQuote('El servidor se reinicia ahora para empezar un mapa nuevo.')}`).catch(
+        await rustRcon(manifest, `global.say ${consoleQuote(t('core.rust.wipe.restarting'))}`).catch(
           () => undefined
         )
-        progress('Parando el servidor')
-        host.logSystem(id, 'Borrado del mapa: parando el servidor.')
+        progress(t('core.rust.wipe.stopping'))
+        host.logSystem(id, t('core.rust.wipe.logStopping'))
         await host.stop(id)
       }
 
       // La copia es lo primero: un borrado no tiene vuelta atrás (§12).
-      progress('Guardando una copia del mapa actual')
+      progress(t('core.rust.wipe.backingUp'))
       await host.createBackup(id, 'Copia previa al borrado del mapa', true).catch(() => undefined)
 
       if (options.update) {
-        progress('Mirando si hay versión nueva de Rust')
+        progress(t('core.rust.wipe.checkingUpdate'))
         const check = await host.checkForUpdate(id).catch(() => null)
         if (check?.available) {
-          progress('Actualizando Rust')
-          host.logSystem(id, 'Borrado del mapa: actualizando Rust.')
+          progress(t('core.rust.wipe.updating'))
+          host.logSystem(id, t('core.rust.wipe.logUpdating'))
           await host.install(id, { skipBackup: true })
         }
       }
 
-      progress('Borrando el mapa')
+      progress(t('core.rust.wipe.deleting'))
       const borrados = await wipeFiles(id, blueprints)
       host.logSystem(
         id,
-        `Borrado del mapa hecho (${borrados.length} ficheros${blueprints ? ', planos incluidos' : ''}).`
+        t(blueprints ? 'core.rust.wipe.doneBlueprints' : 'core.rust.wipe.done', { count: borrados.length })
       )
 
       manifest = await requireManifest(id)
@@ -349,7 +345,7 @@ export function createRustService(host: RustHost) {
       })
 
       if (wasRunning) {
-        progress('Arrancando con el mapa nuevo')
+        progress(t('core.rust.wipe.starting'))
         await host.start(id)
       }
       return mapView(await requireManifest(id))
@@ -377,11 +373,11 @@ export function createRustService(host: RustHost) {
       const check = await host.checkForUpdate(id).catch(() => null)
       if (!check?.available) continue
 
-      host.logSystem(id, 'Ha salido el parche del mes: empieza el borrado programado.')
+      host.logSystem(id, t('core.rust.wipe.scheduledStart'))
       await wipe(id, { update: true }).catch((err: unknown) => {
         host.logSystem(
           id,
-          `El borrado programado ha fallado: ${err instanceof Error ? err.message : String(err)}`
+          t('core.rust.wipe.scheduledFailed', { message: err instanceof Error ? err.message : String(err) })
         )
       })
     }
@@ -406,13 +402,13 @@ export function createRustService(host: RustHost) {
       const settings = { ...manifest.data.settings }
       for (const [key, value] of Object.entries(changes.settings ?? {})) {
         const info = settingInfo(key)
-        if (!info) throw new Error(`Rust no tiene ningún ajuste que se llame «${key}».`)
+        if (!info) throw new Error(t('core.rust.unknownSetting', { key: quote(key) }))
         if (info.kind.type === 'number' || info.kind.type === 'minutes') {
           const n = Number(value)
           const min = info.kind.type === 'minutes' ? info.kind.min * 60 : info.kind.min
           const max = info.kind.type === 'minutes' ? info.kind.max * 60 : info.kind.max
           if (!Number.isFinite(n) || n < min || n > max) {
-            throw new Error(`«${info.label}» tiene que estar entre ${info.kind.min} y ${info.kind.max}.`)
+            throw new Error(t('core.rust.settingRange', { name: quote(info.label), min: info.kind.min, max: info.kind.max }))
           }
           settings[key] = n
         } else if (info.kind.type === 'switch') {
@@ -509,7 +505,7 @@ export function createRustService(host: RustHost) {
     async setAdmin(id: string, steamId: string, name: string, level: RustAdmin['level']): Promise<RustAdmin[]> {
       const manifest = await requireManifest(id)
       if (!validSteamId(steamId)) {
-        throw new Error('Eso no es un identificador de Steam: son 17 cifras que empiezan por 7656.')
+        throw new Error(t('core.rust.badSteamId'))
       }
       if (host.isRunning(id)) {
         await moderate(
@@ -561,7 +557,7 @@ export function createRustService(host: RustHost) {
 
     async ban(id: string, player: string, reason: string): Promise<RustBan[]> {
       const manifest = await requireManifest(id)
-      const motivo = reason.trim() || 'Vetado desde QubiQ'
+      const motivo = reason.trim() || t('core.rust.ban.defaultReason')
       let apuntado = player
       if (host.isRunning(id)) {
         const { steamId, name } = await steamIdOf(manifest, player)
@@ -571,7 +567,7 @@ export function createRustService(host: RustHost) {
         await rustRcon(manifest, `kick ${steamId} ${consoleQuote(motivo)}`).catch(() => undefined)
       } else {
         if (!validSteamId(player)) {
-          throw new Error('Con el servidor parado se veta por identificador de Steam: 17 cifras que empiezan por 7656.')
+          throw new Error(t('core.rust.offlineBanNeedsId'))
         }
         const bans = (await readBansCfg(id)).filter((b) => b.steamId !== player)
         bans.push({ steamId: player, name: player, reason: motivo })
@@ -598,10 +594,10 @@ export function createRustService(host: RustHost) {
 
     async kick(id: string, player: string, reason = ''): Promise<void> {
       const manifest = await requireManifest(id)
-      if (!host.isRunning(id)) throw new Error('Para echar a alguien el servidor tiene que estar en marcha.')
+      if (!host.isRunning(id)) throw new Error(t('core.rust.kickNeedsRunning'))
       const { steamId, name } = await steamIdOf(manifest, player)
-      const answer = await rustRcon(manifest, `kick ${steamId} ${consoleQuote(reason.trim() || 'Expulsado')}`)
-      if (/Player not found/i.test(answer)) throw new Error('Ya no está en el servidor.')
+      const answer = await rustRcon(manifest, `kick ${steamId} ${consoleQuote(reason.trim() || t('core.rust.kick.defaultReason'))}`)
+      if (/Player not found/i.test(answer)) throw new Error(t('core.rust.notOnServer'))
       host.journal(id, {
         kind: 'moderation',
         action: 'kick',
@@ -638,13 +634,13 @@ export function createRustService(host: RustHost) {
      */
     async removeOxide(id: string, onProgress?: (detail: string) => void): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar Oxide')
+      host.assertStopped(id, 'removeOxide')
       if (pluginsOf(manifest).length > 0) {
-        throw new Error('Quita antes los plugins: sin Oxide no se cargaría ninguno.')
+        throw new Error(t('core.rust.plugins.removeFirst'))
       }
-      onProgress?.('Borrando los ficheros de Oxide')
+      onProgress?.(t('core.rust.oxide.removing'))
       await mods.removeOxideFiles(id, manifest.data.oxide?.added ?? [])
-      onProgress?.('Devolviendo los ficheros originales del juego')
+      onProgress?.(t('core.rust.oxide.restoring'))
       await ensureSteamCmd()
       await appUpdate({
         appId: RUST_APP_ID,
@@ -671,9 +667,7 @@ export function createRustService(host: RustHost) {
       if (!manifest.data.oxide || !(await mods.oxideInstalled(id))) {
         await putOxide(id, onProgress)
       } else if (manifest.data.oxide.pending) {
-        throw new Error(
-          'Oxide está esperando a su versión de este mes: hasta que salga no se cargaría ningún plugin.'
-        )
+        throw new Error(t('core.rust.oxide.waitingShort'))
       }
       const added: string[] = []
       await addPluginTree(id, name, false, new Set(), added, onProgress)
@@ -684,7 +678,7 @@ export function createRustService(host: RustHost) {
     async removePlugin(id: string, name: string): Promise<ModsView> {
       const manifest = await requireManifest(id)
       const ref = pluginsOf(manifest).find((p) => p.id === name) ?? (await strayRef(id, name))
-      if (!ref) throw new Error('Ese plugin no está en este servidor.')
+      if (!ref) throw new Error(t('core.rust.plugins.notHere'))
       for (const path of ref.paths) {
         await rm(join(serverDir(id), ...path.split('/')), { force: true })
       }
@@ -701,7 +695,7 @@ export function createRustService(host: RustHost) {
         // Uno puesto a mano: apagarlo es la forma de que la app lo conozca, y
         // desde ahí se gobierna como los demás.
         ref = await strayRef(id, name)
-        if (!ref) throw new Error('Ese plugin no está en este servidor.')
+        if (!ref) throw new Error(t('core.rust.plugins.notHere'))
         plugins = [...plugins, ref]
       }
       if (enabled) await unstashPaths(id, ref.id, ref.paths)
@@ -747,7 +741,7 @@ export function createRustService(host: RustHost) {
       }
       const manifest = await requireManifest(id)
       const ref = pluginsOf(manifest).find((p) => p.id === name)
-      if (!ref) throw new Error('Ese plugin no está en este servidor.')
+      if (!ref) throw new Error(t('core.rust.plugins.notHere'))
       await host.createBackup(id, `Copia previa a actualizar ${ref.name}`, true).catch(() => undefined)
       if (!ref.enabled) await unstashPaths(id, ref.id, ref.paths)
       const plugin = await mods.downloadPlugin(id, name)

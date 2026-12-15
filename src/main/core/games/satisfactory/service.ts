@@ -15,6 +15,7 @@ import { dropStash, pathsSize, removePaths, stashPaths, unstashPaths } from '../
 import * as api from './api'
 import { waitForGame, withToken } from './adapter'
 import * as mods from './mods'
+import { quote, t, type MessageKey } from '@shared/i18n'
 
 /**
  * Operaciones exclusivas de Satisfactory: partidas y ajustes del servidor.
@@ -25,21 +26,41 @@ import * as mods from './mods'
  * `.sav` a mano es la mejor forma de romper una partida.
  */
 
+/**
+ * Lo que necesita el servidor en marcha (va por su API), cada cosa con su frase
+ * entera: montarla con un trozo no se puede traducir.
+ */
+const RUN_FIRST = {
+  listSessions: 'core.sf.runFirst.listSessions',
+  createGame: 'core.sf.runFirst.createGame',
+  loadSave: 'core.sf.runFirst.loadSave',
+  saveNow: 'core.sf.runFirst.saveNow',
+  deleteSave: 'core.sf.runFirst.deleteSave',
+  deleteSession: 'core.sf.runFirst.deleteSession',
+  getOptions: 'core.sf.runFirst.getOptions',
+  setOptions: 'core.sf.runFirst.setOptions',
+  getGameRules: 'core.sf.runFirst.getGameRules',
+  setGameRules: 'core.sf.runFirst.setGameRules',
+  setClientPassword: 'core.sf.runFirst.setClientPassword'
+} as const satisfies Record<string, MessageKey>
+
+type RunAction = keyof typeof RUN_FIRST
+
 export function createSatisfactoryService(host: GameHost) {
   async function requireManifest(id: string): Promise<SatisfactoryManifest> {
     const manifest = await host.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
     if (manifest.game !== 'satisfactory') {
-      throw new Error('Esta operación solo existe para servidores de Satisfactory.')
+      throw new Error(t('core.sf.onlySatisfactory'))
     }
     return manifest
   }
 
   /** El mismo error para todas: sin servidor en marcha no hay API que consultar. */
-  async function requireRunning(id: string, action: string): Promise<SatisfactoryManifest> {
+  async function requireRunning(id: string, action: RunAction): Promise<SatisfactoryManifest> {
     const manifest = await requireManifest(id)
     if (!(await api.healthCheck(manifest.port))) {
-      throw new Error(`Hay que arrancar el servidor para ${action}.`)
+      throw new Error(t(RUN_FIRST[action]))
     }
     return manifest
   }
@@ -55,7 +76,7 @@ export function createSatisfactoryService(host: GameHost) {
     // --- Partidas -----------------------------------------------------------
 
     async listSessions(id: string): Promise<SatisfactorySessions> {
-      const manifest = await requireRunning(id, 'ver las partidas')
+      const manifest = await requireRunning(id, 'listSessions')
       return withToken(manifest, (target) => api.enumerateSessions(target))
     },
 
@@ -65,9 +86,9 @@ export function createSatisfactoryService(host: GameHost) {
      */
     async createGame(id: string, sessionName: string): Promise<SatisfactorySessions> {
       const name = sessionName.trim()
-      if (name.length === 0) throw new Error('La partida necesita un nombre.')
+      if (name.length === 0) throw new Error(t('core.sf.session.needsName'))
 
-      const manifest = await requireRunning(id, 'crear una partida')
+      const manifest = await requireRunning(id, 'createGame')
       await host.createBackup(id, `Copia previa a crear la partida ${name}`, true).catch(() => undefined)
 
       await withToken(manifest, (target) => api.createNewGame(target, { sessionName: name }))
@@ -80,7 +101,7 @@ export function createSatisfactoryService(host: GameHost) {
 
     /** Carga un guardado. Lo que haya sin guardar de la partida actual se pierde. */
     async loadSave(id: string, saveName: string, sessionName: string): Promise<SatisfactorySessions> {
-      const manifest = await requireRunning(id, 'cargar una partida')
+      const manifest = await requireRunning(id, 'loadSave')
       await host.createBackup(id, `Copia previa a cargar ${saveName}`, true).catch(() => undefined)
 
       await withToken(manifest, (target) => api.loadGame(target, saveName))
@@ -91,25 +112,23 @@ export function createSatisfactoryService(host: GameHost) {
 
     /** Guarda ahora mismo, con el nombre que se le dé. */
     async saveNow(id: string, saveName: string): Promise<SatisfactorySessions> {
-      const manifest = await requireRunning(id, 'guardar la partida')
+      const manifest = await requireRunning(id, 'saveNow')
       await withToken(manifest, (target) => api.saveGame(target, saveName.trim()))
       return withToken(manifest, (target) => api.enumerateSessions(target))
     },
 
     /** Borra un guardado suelto. Irreversible, como el borrado de un mundo. */
     async deleteSave(id: string, saveName: string): Promise<SatisfactorySessions> {
-      const manifest = await requireRunning(id, 'borrar un guardado')
+      const manifest = await requireRunning(id, 'deleteSave')
       await withToken(manifest, (target) => api.deleteSaveFile(target, saveName))
       return withToken(manifest, (target) => api.enumerateSessions(target))
     },
 
     /** Borra una partida entera, con todos sus guardados. */
     async deleteSession(id: string, sessionName: string): Promise<SatisfactorySessions> {
-      const manifest = await requireRunning(id, 'borrar una partida')
+      const manifest = await requireRunning(id, 'deleteSession')
       if (sessionName === manifest.data.sessionName) {
-        throw new Error(
-          'Esa es la partida que está cargada. Carga otra antes de borrarla, para no quedarte sin ninguna.'
-        )
+        throw new Error(t('core.sf.session.deleteLoaded'))
       }
       await host.createBackup(id, `Copia previa a borrar la partida ${sessionName}`, true).catch(
         () => undefined
@@ -121,18 +140,18 @@ export function createSatisfactoryService(host: GameHost) {
     // --- Ajustes ------------------------------------------------------------
 
     async getOptions(id: string): Promise<api.ServerOptions> {
-      const manifest = await requireRunning(id, 'ver los ajustes')
+      const manifest = await requireRunning(id, 'getOptions')
       return withToken(manifest, (target) => api.getServerOptions(target))
     },
 
     async setOptions(id: string, options: Record<string, string>): Promise<api.ServerOptions> {
-      const manifest = await requireRunning(id, 'cambiar los ajustes')
+      const manifest = await requireRunning(id, 'setOptions')
       await withToken(manifest, (target) => api.applyServerOptions(target, options))
       return withToken(manifest, (target) => api.getServerOptions(target))
     },
 
     async getGameRules(id: string): Promise<api.AdvancedSettings> {
-      const manifest = await requireRunning(id, 'ver las reglas de la partida')
+      const manifest = await requireRunning(id, 'getGameRules')
       return withToken(manifest, (target) => api.getAdvancedGameSettings(target))
     },
 
@@ -142,7 +161,7 @@ export function createSatisfactoryService(host: GameHost) {
      * que puede devolver la partida a como estaba.
      */
     async setGameRules(id: string, settings: Record<string, string>): Promise<api.AdvancedSettings> {
-      const manifest = await requireRunning(id, 'cambiar las reglas de la partida')
+      const manifest = await requireRunning(id, 'setGameRules')
       await host.createBackup(id, 'Copia previa a cambiar las reglas de la partida', true).catch(
         () => undefined
       )
@@ -176,9 +195,9 @@ export function createSatisfactoryService(host: GameHost) {
       onProgress?: (detail: string) => void
     ): Promise<ModInstallResult> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'instalar un mod')
+      host.assertStopped(id, 'installMod')
       if (modsOf(manifest).some((mod) => mod.id === modId)) {
-        throw new Error('Ese mod ya está en este servidor.')
+        throw new Error(t('core.sf.mods.already'))
       }
 
       const plan = await mods.planInstall(modId, {
@@ -192,7 +211,7 @@ export function createSatisfactoryService(host: GameHost) {
       let loaderVersion = manifest.data.loaderVersion
       const cargador = plan.loader ?? (await loaderIfMissing(id, manifest))
       if (cargador) {
-        onProgress?.('Instalando SML, el cargador de mods')
+        onProgress?.(t('core.sf.mods.installingLoader'))
         await mods.installPackage(id, mods.LOADER_ID, cargador, onProgress)
         loaderVersion = cargador.version
       }
@@ -231,9 +250,9 @@ export function createSatisfactoryService(host: GameHost) {
     /** Quita un mod del servidor y del disco. */
     async removeMod(id: string, modId: string): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar un mod')
+      host.assertStopped(id, 'removeMod')
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.sf.mods.notHere'))
 
       await removePaths(id, ref.id, ref.paths)
       const actualizado = await host.updateInstance(id, {
@@ -251,9 +270,9 @@ export function createSatisfactoryService(host: GameHost) {
      */
     async setModEnabled(id: string, modId: string, enabled: boolean): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'encender o apagar un mod')
+      host.assertStopped(id, 'toggleMod')
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.sf.mods.notHere'))
 
       if (enabled) await unstashPaths(id, ref.id, ref.paths)
       else await stashPaths(id, ref.id, ref.paths)
@@ -304,7 +323,7 @@ export function createSatisfactoryService(host: GameHost) {
       onProgress?: (detail: string) => void
     ): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'actualizar un mod')
+      host.assertStopped(id, 'updateMod')
       const build = mods.buildNumber(manifest.data.gameVersion)
 
       // Actualizar un mod puede dejar sin cargar una partida que ya lo usaba,
@@ -315,7 +334,7 @@ export function createSatisfactoryService(host: GameHost) {
       const mejor = mods.pickBest(versiones.get(modId) ?? [], build)
 
       if (modId === mods.LOADER_ID) {
-        if (!mejor) throw new Error('No hay ninguna versión de SML que se pueda instalar.')
+        if (!mejor) throw new Error(t('core.sf.mods.noLoaderVersion'))
         await mods.installPackage(id, mods.LOADER_ID, mejor, onProgress)
         const actualizado = await host.updateInstance(id, {
           data: { ...manifest.data, loaderVersion: mejor.version }
@@ -324,8 +343,8 @@ export function createSatisfactoryService(host: GameHost) {
       }
 
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
-      if (!mejor) throw new Error(`«${ref.name}» ya no publica versión para servidor.`)
+      if (!ref) throw new Error(t('core.sf.mods.notHere'))
+      if (!mejor) throw new Error(t('core.sf.mods.noServerAnymore', { mod: quote(ref.name) }))
 
       // Un mod apagado se actualiza igual, pero su sitio está apartado: se
       // devuelve, se cambia y se vuelve a apartar.
@@ -351,9 +370,9 @@ export function createSatisfactoryService(host: GameHost) {
      */
     async removeLoader(id: string): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar el cargador de mods')
+      host.assertStopped(id, 'removeLoader')
       if (modsOf(manifest).length > 0) {
-        throw new Error('Quita antes los mods: sin SML no se cargaría ninguno.')
+        throw new Error(t('core.sf.mods.removeModsFirst'))
       }
       await removePaths(id, mods.LOADER_ID, [`${mods.MODS_DIR}/${mods.LOADER_ID}`])
       const actualizado = await host.updateInstance(id, {
@@ -366,7 +385,7 @@ export function createSatisfactoryService(host: GameHost) {
 
     /** Cambia la contraseña que piden los jugadores al entrar. */
     async setClientPassword(id: string, password: string): Promise<void> {
-      const manifest = await requireRunning(id, 'cambiar la contraseña de los jugadores')
+      const manifest = await requireRunning(id, 'setClientPassword')
       await withToken(manifest, (target) => api.setClientPassword(target, password))
       await host.updateInstance(id, { data: { clientPassword: password } })
     }
@@ -416,7 +435,7 @@ async function buildView(id: string, manifest: SatisfactoryManifest): Promise<Mo
   const entries: ModEntry[] = []
   for (const ref of lista) {
     const info = enDisco.get(ref.id)
-    const problem = ref.enabled && !info ? 'No está en la carpeta del servidor.' : undefined
+    const problem = ref.enabled && !info ? t('core.sf.mods.notOnDisk') : undefined
     entries.push({
       ...ref,
       // Lo que diga el `.uplugin` gana: es lo que el servidor va a cargar.

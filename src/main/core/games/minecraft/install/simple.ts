@@ -7,6 +7,7 @@ import { ensureDir } from '../../../paths'
 import * as mojang from '../versions/mojang'
 import * as paper from '../versions/paper'
 import * as fabric from '../versions/fabric'
+import { t } from '@shared/i18n'
 
 /**
  * Vanilla, Paper y Fabric (§6): las tres se resuelven descargando un único jar
@@ -39,10 +40,10 @@ export const vanillaInstaller: Installer = {
 
   async install(ctx: InstallContext): Promise<InstallResult> {
     await ensureDir(ctx.serverDir)
-    ctx.onProgress('resolve', null, 'Consultando el catálogo de Mojang')
+    ctx.onProgress('resolve', null, t('core.mc.vanilla.catalog'))
     const { url, sha1, size } = await mojang.serverDownload(ctx.minecraftVersion)
 
-    ctx.onProgress('download', 0, 'Descargando el servidor')
+    ctx.onProgress('download', 0, t('core.mc.download.server'))
     await download({
       url,
       destination: join(ctx.serverDir, SERVER_JAR),
@@ -50,7 +51,7 @@ export const vanillaInstaller: Installer = {
       expectedSize: size,
       signal: ctx.signal,
       onProgress: (received, total) => {
-        ctx.onProgress('download', total ? received / total : null, 'Descargando el servidor')
+        ctx.onProgress('download', total ? received / total : null, t('core.mc.download.server'))
       }
     })
     return {}
@@ -70,12 +71,12 @@ export const paperInstaller: Installer = {
       'resolve',
       null,
       ctx.allowExperimental
-        ? 'Buscando el último build de Paper, incluidos los de pruebas'
-        : 'Buscando el último build estable de Paper'
+        ? t('core.mc.paper.findingAny')
+        : t('core.mc.paper.findingStable')
     )
     const build = await paper.latestBuild(ctx.minecraftVersion, ctx.allowExperimental ?? false)
 
-    ctx.onProgress('download', 0, 'Descargando Paper')
+    ctx.onProgress('download', 0, t('core.download.named', { name: 'Paper' }))
     await download({
       url: build.url,
       destination: join(ctx.serverDir, SERVER_JAR),
@@ -84,7 +85,7 @@ export const paperInstaller: Installer = {
       expectedSize: build.size,
       signal: ctx.signal,
       onProgress: (received, total) => {
-        ctx.onProgress('download', total ? received / total : null, 'Descargando Paper')
+        ctx.onProgress('download', total ? received / total : null, t('core.download.named', { name: 'Paper' }))
       }
     })
     return { build: build.build }
@@ -100,31 +101,29 @@ export const fabricInstaller: Installer = {
 
   async install(ctx: InstallContext): Promise<InstallResult> {
     await ensureDir(ctx.serverDir)
-    ctx.onProgress('resolve', null, 'Consultando el meta de Fabric')
+    ctx.onProgress('resolve', null, t('core.mc.fabric.meta'))
     const jar = await fabric.serverJar(ctx.minecraftVersion)
 
-    ctx.onProgress('download', 0, 'Descargando Fabric')
+    ctx.onProgress('download', 0, t('core.download.named', { name: 'Fabric' }))
     await download({
       url: jar.url,
       destination: join(ctx.serverDir, jar.fileName),
       signal: ctx.signal,
       onProgress: (received, total) => {
-        ctx.onProgress('download', total ? received / total : null, 'Descargando Fabric')
+        ctx.onProgress('download', total ? received / total : null, t('core.download.named', { name: 'Fabric' }))
       }
     })
 
     // El launcher de Fabric descarga sus dependencias en el primer arranque,
     // así que hasta entonces la instancia necesita conexión (§6).
-    ctx.onProgress('install', 1, 'Fabric listo. El primer arranque necesitará conexión.')
+    ctx.onProgress('install', 1, t('core.mc.fabric.ready'))
     return { build: jar.loader }
   },
 
   async buildLaunchPlan(ctx: InstallContext): Promise<LaunchPlan> {
     const launcher = 'fabric-server-launch.jar'
     if (!(await exists(join(ctx.serverDir, launcher)))) {
-      throw new Error(
-        'Falta fabric-server-launch.jar. La instalación quedó incompleta: reinstala la instancia.'
-      )
+      throw new Error(t('core.mc.fabric.missingJar'))
     }
     return simpleLaunchPlan(ctx, launcher)
   }

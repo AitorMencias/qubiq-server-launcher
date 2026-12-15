@@ -51,6 +51,7 @@ import {
   zomboidDirFor
 } from './paths'
 import { parseEditable } from '../../formats/editable'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Project Zomboid como juego del núcleo (fase 5 de la hoja de ruta multijuego).
@@ -116,8 +117,6 @@ const READY_TIMEOUT_MS = 300_000
  * took 85 ms»): `waitForLog` mira lo que se ha enseñado, que ya viene traducido
  * por `parseLine`. Por eso la constante la comparten los dos.
  */
-const SAVED_TEXT = 'Partida guardada.'
-const SAVED_PATTERN = /Partida guardada/
 
 /** Contraseña de RCON: no la escribe nadie a mano, así que se genera. */
 function randomRconPassword(): string {
@@ -265,10 +264,7 @@ export async function applyPreset(
   if (presetFile) {
     const raw = await readFile(presetPathFor(id, presetFile), 'utf8').catch(() => null)
     if (raw === null) {
-      throw new Error(
-        `El juego no trae el preajuste de dificultad «${presetFile}». Reinstala el servidor desde ` +
-          'Configuración → Servidor.'
-      )
+      throw new Error(t('core.pz.presetMissing', { file: quote(presetFile) }))
     }
     // El preset es `return { Clave = valor, ... }` con un nivel de anidamiento,
     // igual que el SandboxVars: se lee con el mismo editor.
@@ -330,20 +326,15 @@ async function firstStart(manifest: ZomboidManifest, onProgress: ProgressFn): Pr
     let avisado = 0
     while (!/\*\*\* SERVER STARTED/i.test(salida)) {
       if (child.exitCode !== null) {
-        throw new Error(
-          'El servidor se cerró durante su primer arranque. Mira el registro de la instancia.'
-        )
+        throw new Error(t('core.pz.firstStart.exited'))
       }
       if (Date.now() > limite) {
-        throw new Error(
-          'El servidor no ha llegado a arrancar en diez minutos. Prueba a reinstalarlo desde ' +
-            'Configuración → Servidor.'
-        )
+        throw new Error(t('core.pz.firstStart.timeout'))
       }
       const segundos = Math.round((FIRST_START_TIMEOUT_MS - (limite - Date.now())) / 1000)
       if (segundos >= avisado + 10) {
         avisado = segundos
-        onProgress('primer-arranque', null, `Generando el mundo (${segundos} s)`)
+        onProgress('primer-arranque', null, t('core.pz.firstStart.generating', { seconds: segundos }))
       }
       await wait(1000)
     }
@@ -352,7 +343,7 @@ async function firstStart(manifest: ZomboidManifest, onProgress: ProgressFn): Pr
     throw error
   }
 
-  onProgress('primer-arranque', null, 'Guardando y parando el servidor')
+  onProgress('primer-arranque', null, t('core.pz.firstStart.stopping'))
   child.stdin.write('quit\n')
   const cerroSolo = await Promise.race([muerto.then(() => true), wait(STOP_GRACE_MS).then(() => false)])
   if (!cerroSolo) child.kill()
@@ -370,22 +361,19 @@ export const zomboidAdapter: GameAdapter<ZomboidManifest, ZomboidCreateRequest> 
     const options = request.options
     const adminPassword = options.adminPassword.trim()
     if (adminPassword.length < MIN_PASSWORD_LENGTH) {
-      throw new Error(
-        `La contraseña de administrador tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres: ` +
-          'con ella se manda sobre la partida entera.'
-      )
+      throw new Error(t('core.pz.adminPasswordShort', { min: MIN_PASSWORD_LENGTH }))
     }
     // El servidor la recibe por la línea de órdenes; un espacio o una comilla
     // la partirían en dos y la cuenta quedaría con otra contraseña.
     if (/["\s]/.test(adminPassword)) {
-      throw new Error('La contraseña de administrador no puede llevar espacios ni comillas.')
+      throw new Error(t('core.pz.adminPasswordChars'))
     }
     const password = (options.password ?? '').trim()
     if (password.length > 0 && password.length < MIN_PASSWORD_LENGTH) {
-      throw new Error(`La contraseña del servidor tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`)
+      throw new Error(t('core.pz.serverPasswordShort', { min: MIN_PASSWORD_LENGTH }))
     }
     if (!presetInfo(options.preset)) {
-      throw new Error('Hay que elegir una dificultad para la partida.')
+      throw new Error(t('core.pz.needDifficulty'))
     }
 
     const data: ZomboidData = {
@@ -425,10 +413,10 @@ export const zomboidAdapter: GameAdapter<ZomboidManifest, ZomboidCreateRequest> 
   },
 
   async install(manifest, onProgress) {
-    onProgress('steamcmd', null, 'Preparando SteamCMD')
+    onProgress('steamcmd', null, t('core.steamcmd.preparingShort'))
     await ensureSteamCmd((detail) => onProgress('steamcmd', null, detail))
 
-    onProgress('download', null, 'Descargando Project Zomboid de Steam (unos 6,7 GB la primera vez)')
+    onProgress('download', null, t('core.pz.install.downloading'))
     const result = await appUpdate({
       appId: ZOMBOID_APP_ID,
       installDir: gameDirFor(manifest.id),
@@ -436,24 +424,24 @@ export const zomboidAdapter: GameAdapter<ZomboidManifest, ZomboidCreateRequest> 
       onProgress: (progress, label) => {
         const gb = (bytes: number): string => (bytes / 1024 ** 3).toFixed(1)
         const detail =
-          progress.total > 0 ? `${label} · ${gb(progress.done)} de ${gb(progress.total)} GB` : label
+          progress.total > 0 ? t('core.steamcmd.progress', { label, done: gb(progress.done), total: gb(progress.total) }) : label
         onProgress('download', progress.fraction, detail)
       }
     })
 
     // El primer arranque es lo que deja el servidor con su configuración
     // escrita, su cuenta de administrador creada y el mundo generado.
-    onProgress('primer-arranque', null, 'Arrancando el servidor por primera vez')
+    onProgress('primer-arranque', null, t('core.pz.install.firstStart'))
     const version = await firstStart(manifest, onProgress)
 
-    onProgress('ajustes', null, 'Aplicando lo que elegiste')
+    onProgress('ajustes', null, t('core.pz.install.applying'))
     await applyManagedSettings(manifest)
     // El preajuste primero y lo que el usuario eligió encima: si eligió «muchos
     // zombis» con una dificultad que trae pocos, manda lo que él dijo.
     const preset = presetInfo(manifest.data.preset)
     await applyPreset(manifest.id, preset.file ?? '', manifest.data.sandbox)
 
-    onProgress('done', 1, 'Servidor listo')
+    onProgress('done', 1, t('core.install.done'))
     return {
       buildId: result.buildId ?? undefined,
       branch: result.branch,
@@ -499,9 +487,7 @@ export const zomboidAdapter: GameAdapter<ZomboidManifest, ZomboidCreateRequest> 
   async launch(manifest) {
     const java = javaPathFor(manifest.id)
     if (!(await exists(java))) {
-      throw new Error(
-        'Falta el Java que trae el servidor de Zomboid. Reinstálalo desde Configuración → Servidor.'
-      )
+      throw new Error(t('core.pz.missingJava'))
     }
 
     // La configuración se rehace en cada arranque: el manifiesto manda, y así
@@ -588,7 +574,7 @@ export const zomboidAdapter: GameAdapter<ZomboidManifest, ZomboidCreateRequest> 
    */
   async holdSaves(manifest, supervisor) {
     if (!supervisor.isRunning) return true
-    const guardado = supervisor.waitForLog(SAVED_PATTERN, 120_000)
+    const guardado = supervisor.waitForSave(120_000)
     const answer = await rcon(manifest, 'save').catch(() => '')
     if (!/World saved/i.test(answer) && !(await guardado)) return false
 
@@ -640,9 +626,9 @@ export const zomboidAdapter: GameAdapter<ZomboidManifest, ZomboidCreateRequest> 
       }
     } catch (error) {
       if (await isUdpPortInUse(manifest.port)) {
-        return { ok: true, error: 'El servidor está en marcha, pero no contesta a la consola.' }
+        return { ok: true, error: t('core.pz.rconSilent') }
       }
-      return { ok: false, error: error instanceof Error ? error.message : 'No responde.' }
+      return { ok: false, error: error instanceof Error ? error.message : t('core.pz.notResponding') }
     }
   }
 }
@@ -692,8 +678,14 @@ export function parsePlayers(answer: string): { playerCount?: number; players?: 
  *     WARN : Sprite       f:0 st:29.147.527 at IsoSpriteManager.AddSprite > duplicate texture
  *
  * Nada de eso le dice nada al usuario, así que se quita y se queda el mensaje.
+ *
+ * ⚠ El separador de miles del contador `st:` no es fijo: con la build 25485538
+ * salía con puntos (`st:12.766.505`) y con la 27379959 sale con comas
+ * (`st:38,917,878`). Se acepta cualquiera: si el prefijo no se quita, se
+ * pierden el nivel de la línea y todo lo que se reconoce desde el principio del
+ * mensaje (los mods cargados, por ejemplo).
  */
-const PREFIX = /^(LOG|WARN|ERROR|DEBUG)\s*:\s*(\w+)\s+f:\d+ st:[\d.]+(?:\s+at\s+[^>]*?)?>\s*/
+const PREFIX = /^(LOG|WARN|ERROR|DEBUG)\s*:\s*(\w+)\s+f:\d+ st:\d[\d.,'\u00a0\u202f]*(?:\s+at\s+[^>]*?)?>\s*/
 
 /**
  * Lo que sí se enseña. El registro de Zomboid es, como el de Satisfactory,
@@ -724,17 +716,17 @@ export function parseLine(raw: string): ParsedEvent {
   // para diagnosticar, pero sin la dirección.
   const intento = /User:\s*"([^"]+)"\s*index=\d+\s*ip=(\S+)/i.exec(clean)
   if (intento) {
-    return { level: 'info', text: `${intento[1]} está intentando entrar…`, hidden: true }
+    return { level: 'info', text: t('core.pz.log.joining', { player: intento[1] }), hidden: true }
   }
 
   // Listo de verdad: el mundo está cargado y el servidor acepta conexiones.
   if (/\*{3} SERVER STARTED/i.test(clean)) {
-    return { level: 'info', text: 'Mundo cargado. El servidor ya acepta jugadores.', ready: true }
+    return { level: 'info', text: t('core.pz.log.ready'), ready: true }
   }
 
   if (/Administrator account '(.+)' created/i.test(clean)) {
     const quien = /Administrator account '(.+)' created/i.exec(clean)![1]!
-    return { level: 'info', text: `Creada la cuenta de administrador «${quien}».` }
+    return { level: 'info', text: t('core.pz.log.adminCreated', { name: quote(quien) }) }
   }
 
   // Entradas y salidas. ⚠ Estas tres líneas están sacadas de las cadenas del
@@ -742,15 +734,15 @@ export function parseLine(raw: string): ParsedEvent {
   // (`fixtures/zomboid/sinteticas.txt`): la lista buena de quién está dentro
   // sale de `poll()`, que se la pregunta al servidor por RCON.
   const entra = /^Connected new client\s+(.+?)\s+ID #/i.exec(clean)
-  if (entra) return { level: 'info', text: `${entra[1]} ha entrado.`, playerJoined: entra[1] }
+  if (entra) return { level: 'info', text: t('core.log.joined', { player: entra[1] }), playerJoined: entra[1] }
 
   const dentro = /^"(.+?)"\s+fully connected/i.exec(clean)
   if (dentro) {
-    return { level: 'info', text: `${dentro[1]} ya está jugando.`, playerJoined: dentro[1] }
+    return { level: 'info', text: t('core.pz.log.playing', { player: dentro[1] }), playerJoined: dentro[1] }
   }
 
   const sale = /^Disconnected player\s+"(.+?)"/i.exec(clean)
-  if (sale) return { level: 'info', text: `${sale[1]} ha salido.`, playerLeft: sale[1] }
+  if (sale) return { level: 'info', text: t('core.log.left', { player: sale[1] }), playerLeft: sale[1] }
 
   // Los mods. La primera es la que de verdad hace falta ver: un mod que no
   // carga solo deja esta línea, y el servidor sigue arrancando como si nada.
@@ -758,36 +750,34 @@ export function parseLine(raw: string): ParsedEvent {
   if (sinMod) {
     return {
       level: 'warn',
-      text:
-        `No se encuentra el mod «${sinMod[1]}»: el servidor va a seguir sin él. ` +
-        'Míralo en Configuración → Mods.'
+      text: t('core.pz.log.modMissing', { mod: quote(sinMod[1]) })
     }
   }
 
   // ⚠ Sin la «i» y con un identificador sin espacios a propósito: el servidor
   // escribe también «LOADING ASSETS: START», que no es ningún mod.
   const modCargado = /^loading (\S+)$/.exec(clean)
-  if (modCargado) return { level: 'info', text: `Mod cargado: ${modCargado[1]}.` }
+  if (modCargado) return { level: 'info', text: t('core.pz.log.modLoaded', { mod: modCargado[1] }) }
 
   // Cuál pisa a cuál es ruido para quien juega, pero se guarda: es lo que
   // explica que dos mods se peleen.
   if (/^mod "(.+?)" overrides /i.test(clean)) return { level: 'info', text: clean, hidden: true }
 
   if (/Saving took|Shutdown handling finished/i.test(clean)) {
-    return { level: 'info', text: SAVED_TEXT, saved: true }
+    return { level: 'info', text: t('core.pz.log.saved'), saved: true }
   }
   if (/^SaveAll took|^Saving (players|worldgen|GlobalModData|finish)/i.test(clean)) {
-    return { level: 'info', text: 'Guardando la partida…', hidden: true }
+    return { level: 'info', text: t('core.pz.log.saving'), hidden: true }
   }
 
   if (/command entered via server console \(System\.in\): "quit"/i.test(clean)) {
-    return { level: 'info', text: 'Parando el servidor…' }
+    return { level: 'info', text: t('core.pz.log.stopping') }
   }
 
   if (/If the server hangs here, set UPnP=false/i.test(clean)) {
     return {
       level: 'warn',
-      text: 'Buscando un router que abra los puertos solo. La app lo deja apagado, así que esto no debería tardar.',
+      text: t('core.pz.log.upnpSearching'),
       hidden: true
     }
   }
@@ -795,7 +785,7 @@ export function parseLine(raw: string): ParsedEvent {
   if (/No UPnP-enabled Internet gateway found/i.test(clean)) {
     return {
       level: 'info',
-      text: 'Tu router no abre puertos solo. Si quieres que entre gente de fuera, mira Configuración → Conexión.',
+      text: t('core.pz.log.upnpNone'),
       hidden: true
     }
   }
@@ -812,10 +802,8 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/Address already in use|Failed to bind|BindException/i.test(recent)) {
     return {
       code: 'port-in-use',
-      title: 'El puerto ya está ocupado',
-      detail:
-        'Otro programa está usando el puerto del servidor. Cambia el puerto en Configuración → ' +
-        'Conexión o cierra lo que lo esté usando.',
+      title: t('core.pz.diag.portTitle'),
+      detail: t('core.pz.diag.portDetail'),
       action: { kind: 'change-port' }
     }
   }
@@ -823,10 +811,8 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/OutOfMemoryError|Could not reserve enough space|Unable to allocate/i.test(recent)) {
     return {
       code: 'out-of-memory',
-      title: 'Se ha quedado sin memoria',
-      detail:
-        'Zomboid pide bastante, y la Build 42 más que la anterior. Súbele la memoria en ' +
-        'Configuración → Ajustes, o cierra algo para dejarle sitio.',
+      title: t('core.pz.diag.memoryTitle'),
+      detail: t('core.pz.diag.memoryDetail'),
       action: { kind: 'set-memory' }
     }
   }
@@ -834,25 +820,23 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/Unable to open file|FileNotFoundException|NoClassDefFoundError/i.test(recent)) {
     return {
       code: 'broken-install',
-      title: 'Falta algo del juego',
-      detail:
-        'Al servidor le faltan ficheros. Reinstálalo desde Configuración → Servidor: comprueba ' +
-        'lo que hay sin volver a descargarlo todo.'
+      title: t('core.pz.diag.filesTitle'),
+      detail: t('core.pz.diag.filesDetail')
     }
   }
 
   if (code === 0) {
     return {
       code: 'clean-exit',
-      title: 'El servidor se ha cerrado',
-      detail: 'Se cerró con normalidad, guardando la partida.'
+      title: t('core.pz.diag.cleanTitle'),
+      detail: t('core.pz.diag.cleanDetail')
     }
   }
 
   return {
     code: 'unknown-exit',
-    title: 'El servidor se cerró inesperadamente',
-    detail: `Código de salida ${code}. Mira las últimas líneas de la consola para ver qué pasó.`
+    title: t('core.pz.diag.unknownTitle'),
+    detail: t('core.pz.diag.unknownDetail', { code: String(code) })
   }
 }
 
@@ -923,7 +907,10 @@ export const zomboidPaths = {
   save: savePathFor,
   database: databasePathFor,
   readyTimeoutMs: READY_TIMEOUT_MS,
-  savedText: SAVED_TEXT,
+  /** El texto de la línea de guardado, en el idioma de la app (getter: se lee al usarlo). */
+  get savedText(): string {
+    return t('core.pz.log.saved')
+  },
   installedBuildId: (id: string): Promise<string | null> =>
     installedBuildId(gameDirFor(id), ZOMBOID_APP_ID)
 }

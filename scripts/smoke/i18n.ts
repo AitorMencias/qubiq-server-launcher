@@ -6,6 +6,7 @@ import { check, section } from './harness'
 import {
   LANGUAGES,
   detectLanguage,
+  getLanguage,
   dictionaries,
   formatBytes,
   hasKey,
@@ -30,6 +31,22 @@ import { dataRoot, DATA_ENTRIES } from '../../src/main/core/paths'
 import { planRelocation, resolveTarget, SUBFOLDER } from '../../src/main/core/dataFolder/plan'
 import { copyThenRemove, relocateData, STAGING_DIR } from '../../src/main/core/dataFolder/relocate'
 import type { InstanceManifest } from '../../src/shared/types'
+import { PROJECT } from '../../src/shared/about'
+import { isNewerVersion, parseVersion } from '../../src/shared/appUpdate'
+import {
+  checkAppUpdate,
+  dismissAppUpdate,
+  latestReleaseApi,
+  parseLatestRelease
+} from '../../src/main/core/appUpdate'
+import { HttpError, fetchJsonDirect } from '../../src/main/core/net/http'
+import { instanceDir } from '../../src/main/core/paths'
+import { migrateManifest } from '../../src/main/core/instances/migrations'
+import { diagnose } from '../../src/main/core/games/minecraft/logParser'
+import { interpretRun } from '../../src/main/core/tools/steamcmdOutput'
+import { parseLine as parseZomboidLine, zomboidPaths } from '../../src/main/core/games/zomboid/adapter'
+import { parseLine as parseSatisfactoryLine } from '../../src/main/core/games/satisfactory/adapter'
+import { parseLine as parseEnshroudedLine } from '../../src/main/core/games/enshrouded/adapter'
 
 /**
  * Prueba de humo de los idiomas y de la carpeta de datos.
@@ -217,6 +234,197 @@ export async function i18nSmoke(): Promise<void> {
     } finally {
       if (before === null) await rm(settingsFile, { force: true })
       else await writeFile(settingsFile, before, 'utf8')
+    }
+  })
+
+  await section('Aviso de versión nueva', async () => {
+    check('Versiones: 1.10.0 es más nueva que 1.9.3', isNewerVersion('1.10.0', '1.9.3'))
+    check('Versiones: la «v» de la etiqueta no cuenta', isNewerVersion('v1.1.0', '1.0.0') && !isNewerVersion('v1.0.0', '1.0.0'))
+    check('Versiones: una más vieja no avisa', !isNewerVersion('1.0.9', '1.1.0'))
+    check('Versiones: una prerelease o una etiqueta rara no se entienden', parseVersion('1.2.0-beta.1') === null && parseVersion('latest') === null)
+    check('La API sale del repositorio del proyecto', latestReleaseApi() === 'https://api.github.com/repos/AitorMencias/qubiq-server-launcher/releases/latest', latestReleaseApi())
+
+    const parsed = parseLatestRelease({ tag_name: 'v1.1.0', draft: false, prerelease: false, html_url: 'https://ejemplo.invalid/' })
+    check('Release: versión y página del repositorio, no el html_url que venga', parsed?.version === '1.1.0' && parsed.url === `${PROJECT.repository}/releases/tag/v1.1.0`, parsed?.url)
+    check('Release: un borrador o una prerelease no cuentan', parseLatestRelease({ tag_name: 'v2.0.0', draft: true }) === null && parseLatestRelease({ tag_name: 'v2.0.0', prerelease: true }) === null)
+    check('Release: una respuesta rota no rompe nada', parseLatestRelease('<html>') === null && parseLatestRelease({ tag_name: 7 }) === null)
+
+    const settingsFile = join(dataRoot(), 'settings.json')
+    const before = await readFile(settingsFile, 'utf8').catch(() => null)
+    try {
+      await rm(settingsFile, { force: true })
+      let asked = 0
+      const answer = (tag: string) => async () => {
+        asked++
+        return { tag_name: tag, draft: false, prerelease: false }
+      }
+      const day = new Date('2026-10-15T10:00:00Z')
+
+      const found = await checkAppUpdate({ current: '1.0.0', now: day, fetchLatest: answer('v1.1.0') })
+      check('Avisa de una versión más nueva', found?.version === '1.1.0' && asked === 1)
+      const again = await checkAppUpdate({ current: '1.0.0', now: new Date(day.getTime() + 3600_000), fetchLatest: answer('v1.2.0') })
+      check('Como mucho una consulta al día: una hora después no pregunta', asked === 1 && again?.version === '1.1.0')
+      const updated = await checkAppUpdate({ current: '1.1.0', now: new Date(day.getTime() + 3600_000), fetchLatest: answer('v1.1.0') })
+      check('Con esa versión ya instalada no avisa', updated === null && asked === 1)
+
+      await dismissAppUpdate('1.1.0')
+      check('Cerrar el aviso de una versión lo quita', (await checkAppUpdate({ current: '1.0.0', now: new Date(day.getTime() + 7200_000) })) === null)
+      const next = await checkAppUpdate({ current: '1.0.0', now: new Date(day.getTime() + 25 * 3600_000), fetchLatest: answer('v1.2.0') })
+      check('…pero la siguiente versión vuelve a avisar', next?.version === '1.2.0' && asked === 2)
+
+      const failing = async (): Promise<unknown> => {
+        asked++
+        throw new TypeError('fetch failed')
+      }
+      const offline = await checkAppUpdate({ current: '1.0.0', now: new Date(day.getTime() + 50 * 3600_000), fetchLatest: failing })
+      const afterFail = await readSettings()
+      check('Sin red no lanza, no inventa nada y vuelve a preguntar la próxima vez', offline?.version === '1.2.0' && afterFail.updateCheck?.checkedAt === new Date(day.getTime() + 25 * 3600_000).toISOString())
+
+      const noReleases = async (): Promise<unknown> => {
+        throw new HttpError('404 Not Found', 404, latestReleaseApi())
+      }
+      const none = await checkAppUpdate({ current: '1.0.0', now: new Date(day.getTime() + 51 * 3600_000), fetchLatest: noReleases })
+      check('Un repositorio sin releases (404) es una respuesta: no avisa y no repite en el día', none === null && (await readSettings()).updateCheck?.latest === null)
+
+      const future = await checkAppUpdate({ current: '1.0.0', now: day, fetchLatest: answer('v1.3.0') })
+      check('Una consulta apuntada en el futuro (reloj movido) no deja sin preguntar', future?.version === '1.3.0')
+
+      await updateSettings({ checkUpdates: false })
+      const before2 = asked
+      const off = await checkAppUpdate({ current: '1.0.0', now: new Date(day.getTime() + 100 * 3600_000), fetchLatest: answer('v9.0.0') })
+      check('Desactivado no pregunta a nadie', off === null && asked === before2)
+      await updateSettings({ checkUpdates: true })
+
+      await writeFile(
+        settingsFile,
+        JSON.stringify({ uiMode: 'basic', updateCheck: { checkedAt: new Date().toISOString(), latest: { version: '9.9.9', url: 'https://ejemplo.invalid/malo.exe' } } }),
+        'utf8'
+      )
+      check('Una página que no es del repositorio (ajustes tocados a mano) no se ofrece', (await checkAppUpdate({ current: '1.0.0' })) === null)
+    } finally {
+      if (before === null) await rm(settingsFile, { force: true })
+      else await writeFile(settingsFile, before, 'utf8')
+    }
+  })
+
+  await section('Contrato: última release en GitHub', async () => {
+    try {
+      const body = await fetchJsonDirect<unknown>(latestReleaseApi(), 15_000)
+      const latest = parseLatestRelease(body)
+      check('GitHub devuelve una release que se entiende', latest !== null && parseVersion(latest.version) !== null, latest?.version)
+    } catch (err) {
+      // Límite de 60 consultas por hora sin cuenta: no dice nada de la API.
+      if (err instanceof HttpError && err.status === 403) {
+        console.log('  --   GitHub ha limitado las consultas desde esta IP; se salta')
+        return
+      }
+      throw err
+    }
+  })
+
+  /**
+   * Los mensajes del núcleo (1.1.0) salen en el idioma de la app: el proceso
+   * principal los dice con el mismo t() que la interfaz. Se comprueba con
+   * mensajes de sitios distintos (errores, diagnósticos, SteamCMD, la consola).
+   */
+  await section('Idiomas: los mensajes del núcleo siguen el idioma de la app', async () => {
+    const before = getLanguage()
+    const errorOf = (fn: () => unknown): string => {
+      try {
+        fn()
+        return ''
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err)
+      }
+    }
+    try {
+      setLanguage('en')
+      check('Un error del núcleo, en inglés', errorOf(() => instanceDir('../fuera')).startsWith('Invalid server identifier'), errorOf(() => instanceDir('../fuera')))
+      check('Un manifiesto de una versión más nueva, en inglés', errorOf(() => migrateManifest({ schemaVersion: 99 })).includes('newer version of the app'))
+      check('Un diagnóstico de Minecraft, en inglés', diagnose('**** FAILED TO BIND TO PORT!')?.title === 'That port is already in use')
+      check('Un fallo de SteamCMD, en inglés', interpretRun("ERROR! Failed to install app '892970' (No subscription)", 8).error?.message.startsWith('Steam doesn’t allow') === true)
+      setLanguage('ja')
+      check('El mismo error, en japonés', errorOf(() => instanceDir('../fuera')).startsWith('無効なサーバー識別子'))
+      setLanguage('es')
+      check('Y en español otra vez', errorOf(() => instanceDir('../fuera')).startsWith('Identificador de servidor no válido'))
+    } finally {
+      setLanguage(before)
+    }
+  })
+
+  /**
+   * Lo que el núcleo cuenta a una persona pasa por t(). Una frase nueva escrita
+   * a pelo en español se quedaría así en los otros nueve idiomas sin que nadie
+   * lo notara: se buscan literales con tildes o ¿¡ en el código del proceso
+   * principal (fuera de comentarios). Los que quedan son datos, no mensajes.
+   */
+  await section('Idiomas: el núcleo no escribe frases en español a pelo', async () => {
+    const PERMITIDOS = new Set([
+      // Marcadores con los que se tapa la IP o la contraseña en el texto que se guarda.
+      '<dirección>',
+      '$1<contraseña>$2',
+      // Carpetas personales de Windows en español, para no traer un servidor de ahí.
+      'imágenes',
+      'música',
+      'vídeos',
+      // Comentarios que la app escribe en ficheros del servidor (config.ini, server.cfg, listas).
+      '; Factorio guardaría las partidas en %APPDATA%\\Factorio, junto a las tuyas.',
+      '// --- QubiQ: desde aquí lo escribe la app en cada arranque. Lo de arriba es tuyo. ---',
+      '// ${…}: un identificador por línea. Lo gestiona QubiQ Server Launcher.',
+      // El motivo de una copia es un dato guardado en español: la interfaz lo traduce (backupReasonLabel).
+      'Copia previa a cambiar de versión',
+      // Errores de programación, no de uso (falta inicializar el núcleo).
+      'La carpeta de recursos no está inicializada. Llama a setResourcesRoot() antes de usarla.',
+      'La raíz de datos no está inicializada. Llama a setDataRoot() antes de usar el núcleo.'
+    ])
+    const ficheros: string[] = []
+    const recorrer = async (dir: string): Promise<void> => {
+      for (const entrada of await readdir(dir, { withFileTypes: true })) {
+        const ruta = join(dir, entrada.name)
+        if (entrada.isDirectory()) await recorrer(ruta)
+        else if (entrada.name.endsWith('.ts') && entrada.name !== 'source.ts') ficheros.push(ruta)
+      }
+    }
+    await recorrer(join(process.cwd(), 'src', 'main'))
+    const sueltos: string[] = []
+    for (const fichero of ficheros) {
+      const lineas = (await readFile(fichero, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).split('\n')
+      lineas.forEach((linea, i) => {
+        if (/^\s*(\/\/|\*)/.test(linea)) return
+        // Un comentario al final de la línea tampoco cuenta: se corta donde
+        // empieza, si lo de antes no deja ninguna comilla abierta.
+        const corte = linea.search(/\s\/\/\s/)
+        const codigo =
+          corte >= 0 && [`'`, '"', '`'].every((q) => linea.slice(0, corte).split(q).length % 2 === 1)
+            ? linea.slice(0, corte)
+            : linea
+        for (const m of codigo.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) {
+          // El texto tal como queda en memoria: sin los escapes del código.
+          const texto = (m[1] ?? m[2] ?? m[3] ?? '').replace(/\$\{[^}]*\}/g, '${…}').replace(/\\(.)/g, '$1')
+          if (/[áéíóúñ¿¡]/i.test(texto) && !PERMITIDOS.has(texto)) {
+            sueltos.push(`${fichero.replace(process.cwd(), '')}:${i + 1} ${texto.slice(0, 60)}`)
+          }
+        }
+      })
+    }
+    check(`${ficheros.length} ficheros del proceso principal sin frases en español fuera de t()`, sueltos.length === 0, sueltos.slice(0, 5).join(' | '))
+  })
+
+  await section('Idiomas: la línea de guardado de cada juego, en el idioma de la app', async () => {
+    const before = getLanguage()
+    try {
+      setLanguage('en')
+      check('Zomboid: «Game saved.» en inglés', zomboidPaths.savedText === 'Game saved.', zomboidPaths.savedText)
+      // Frases sin tildes que se habían quedado en español: el barrido de
+      // `src/main` no las ve, así que se comprueban con las líneas reales.
+      const pz = parseZomboidLine('LOG  : Mod          f:0 st:6.518.486> loading GetInTheDamnCar').text
+      check('Zomboid: el mod cargado, en inglés', pz === 'Mod loaded: GetInTheDamnCar.', pz)
+      const sf = parseSatisfactoryLine('LogSatisfactoryModLoader: Display: DirectToSplitter: 1.3.1').text
+      check('Satisfactory: el mod cargado, en inglés', sf === 'Mod loaded: DirectToSplitter 1.3.1', sf)
+      const en = parseEnshroudedLine('[shroudtopia][INFO] Registered mod: basics').text
+      check('Enshrouded: el mod encontrado, en inglés', en === 'Mod found: basics', en)
+    } finally {
+      setLanguage(before)
     }
   })
 

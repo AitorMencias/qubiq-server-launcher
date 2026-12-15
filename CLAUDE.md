@@ -52,7 +52,7 @@ sus datos compartidos (nombre, condiciones, capacidades, puertos) en `src/shared
 
 **Estado:** las fases 0 a 7 de la hoja de ruta están hechas (la 7, Rust, cierra con la revisión
 general de la 0.10.0). Después, idiomas, Configuración de la app y carpeta de datos movible (§19.29,
-0.11.0): la interfaz está en diez idiomas, los mensajes del núcleo aún en español. **Control remoto por
+0.11.0): la interfaz está en diez idiomas, y desde la 1.1.0 también los mensajes del núcleo (§19.38). **Control remoto por
 órdenes:** R1 (anfitrión y página web, 0.12.0) y R2 (QubiQ como cliente de otro, 0.13.0) hechas.
 Hoja de ruta, ANALISIS.md §19.31 y §19.33; sin decisiones pendientes. Después, el **historial del servidor**
 (pestaña Historial, §19.32): si añades una forma de moderar, apúntala con `host.journal` (docs/DESARROLLO.md). Probarlo desde fuera de casa exige
@@ -60,9 +60,10 @@ abrir un puerto: preguntar antes. Los servidores se lanzan a través del **guard
 la app se cierra de golpe, al volver los recupera; no lances el proceso de un servidor por otro
 camino. Lo demás que viene está en §19.30.
 
-**Textos de la interfaz:** nunca a pelo en el código. Van con `t('clave')` a
-`src/shared/i18n/locales/es/<área>.ts` y a los otros nueve idiomas (el typecheck avisa si falta
-alguno; el smoke, si cambian las variables). Ver «Idiomas» en docs/DESARROLLO.md.
+**Textos de la interfaz y del núcleo:** nunca a pelo en el código. Van con `t('clave')` a
+`src/shared/i18n/locales/es/<área>.ts` (las del núcleo, a `core*.ts`) y a los otros nueve idiomas (el
+typecheck avisa si falta alguno; el smoke, si cambian las variables o si queda una frase con tildes
+en `src/main`). Ver «Idiomas» en docs/DESARROLLO.md.
 Rust, Enshrouded y Valheim publicado se anuncian solos en la lista de Steam: arrancarlos para probar
 sigue exigiendo preguntar antes, salvo lo ya autorizado para su fase.
 

@@ -19,6 +19,7 @@ import { worldDirFor, worldsDirFor, worldSize } from './adapter'
 import { banToRaw, bansOf, configPath, readConfig, writeConfig } from './config'
 import * as mods from './mods'
 import { serverDir } from '../../paths'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Operaciones exclusivas de Enshrouded.
@@ -66,9 +67,9 @@ export interface EnshroudedConfigChanges {
 export function createEnshroudedService(host: GameHost) {
   async function requireManifest(id: string): Promise<EnshroudedManifest> {
     const manifest = await host.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
     if (manifest.game !== 'enshrouded') {
-      throw new Error('Esta operación solo existe para servidores de Enshrouded.')
+      throw new Error(t('core.en.onlyEnshrouded'))
     }
     return manifest
   }
@@ -103,7 +104,7 @@ export function createEnshroudedService(host: GameHost) {
       const sizeBytes = await pathsSize(id, ref.id, ref.paths, ref.enabled)
       const problem =
         ref.enabled && sizeBytes === 0
-          ? 'No está en la carpeta del servidor. ¿Se ha borrado a mano?'
+          ? t('core.en.mod.missingOnDisk')
           : undefined
       entries.push({ ...ref, sizeBytes, ...(problem ? { problem } : {}) })
     }
@@ -118,15 +119,13 @@ export function createEnshroudedService(host: GameHost) {
       entries.push({
         id: nombre,
         name: nombre,
-        version: 'puesto a mano',
+        version: t('core.en.mod.manual'),
         enabled: true,
         dependency: false,
         paths: [`${mods.MODS_DIR}/${nombre}`],
         addedAt: '',
         sizeBytes: await mods.sizeOf(join(serverDir(id), mods.MODS_DIR, nombre)),
-        problem:
-          'Lo has puesto tú en la carpeta, no desde aquí. El servidor lo cargará igual, pero la ' +
-          'app no puede apagarlo ni quitarlo.'
+        problem: t('core.en.mod.manualHelp')
       })
     }
 
@@ -158,7 +157,7 @@ export function createEnshroudedService(host: GameHost) {
      */
     async setConfig(id: string, changes: EnshroudedConfigChanges): Promise<EnshroudedConfigView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'cambiar los ajustes del servidor')
+      host.assertStopped(id, 'changeSettings')
 
       if (changes.roles) {
         const problema = roleProblems(changes.roles)
@@ -238,18 +237,16 @@ export function createEnshroudedService(host: GameHost) {
      * siguiente arranque, que es cuando decide el terreno.
      */
     async createWorld(id: string, name: string): Promise<EnshroudedWorld[]> {
-      host.assertStopped(id, 'crear un mundo')
+      host.assertStopped(id, 'createWorld')
       const manifest = await requireManifest(id)
       const clean = name.trim()
 
       if (!validWorldName(clean)) {
-        throw new Error(
-          'El nombre del mundo solo puede llevar letras, números, espacios, puntos y guiones.'
-        )
+        throw new Error(t('core.en.worldNameChars'))
       }
       const existing = await readdir(worldsDirFor(id)).catch((): string[] => [])
       if (existing.some((entry) => entry.toLowerCase() === clean.toLowerCase())) {
-        throw new Error(`Ya hay un mundo que se llama «${clean}».`)
+        throw new Error(t('core.en.world.exists', { name: quote(clean) }))
       }
 
       await mkdir(worldDirFor(id, clean), { recursive: true })
@@ -262,12 +259,12 @@ export function createEnshroudedService(host: GameHost) {
 
     /** Cambia el mundo que cargará el servidor la próxima vez que arranque. */
     async activateWorld(id: string, name: string): Promise<EnshroudedWorld[]> {
-      host.assertStopped(id, 'cambiar de mundo')
+      host.assertStopped(id, 'switchWorld')
       const manifest = await requireManifest(id)
       if (manifest.data.worldName === name) return this.listWorlds(id)
 
       const worlds = await readdir(worldsDirFor(id)).catch((): string[] => [])
-      if (!worlds.includes(name)) throw new Error(`No existe el mundo «${name}».`)
+      if (!worlds.includes(name)) throw new Error(t('core.en.world.missing', { name: quote(name) }))
 
       const actualizado = (await host.updateInstance(id, {
         data: { ...manifest.data, worldName: name }
@@ -281,10 +278,10 @@ export function createEnshroudedService(host: GameHost) {
      * dejaría la instancia generando uno nuevo sin que nadie lo pidiera.
      */
     async deleteWorld(id: string, name: string): Promise<EnshroudedWorld[]> {
-      host.assertStopped(id, 'borrar un mundo')
+      host.assertStopped(id, 'deleteWorld')
       const manifest = await requireManifest(id)
       if (manifest.data.worldName === name) {
-        throw new Error('No se puede borrar el mundo en el que estáis jugando. Cambia antes a otro.')
+        throw new Error(t('core.en.world.deleteActive'))
       }
 
       // Copia de seguridad antes de algo que no tiene vuelta atrás (§12).
@@ -295,18 +292,16 @@ export function createEnshroudedService(host: GameHost) {
 
     /** Renombrar es mover la carpeta: el juego no guarda el nombre por dentro. */
     async renameWorld(id: string, name: string, newName: string): Promise<EnshroudedWorld[]> {
-      host.assertStopped(id, 'renombrar un mundo')
+      host.assertStopped(id, 'renameWorld')
       const manifest = await requireManifest(id)
       const clean = newName.trim()
       if (!validWorldName(clean)) {
-        throw new Error(
-          'El nombre del mundo solo puede llevar letras, números, espacios, puntos y guiones.'
-        )
+        throw new Error(t('core.en.worldNameChars'))
       }
 
       await rename(worldDirFor(id, name), worldDirFor(id, clean)).catch(
         (err: NodeJS.ErrnoException) => {
-          if (err.code === 'ENOENT') throw new Error(`No existe el mundo «${name}».`)
+          if (err.code === 'ENOENT') throw new Error(t('core.en.world.missing', { name: quote(name) }))
           throw err
         }
       )
@@ -341,7 +336,7 @@ export function createEnshroudedService(host: GameHost) {
      */
     async removeBan(id: string, accountId: number): Promise<EnshroudedBan[]> {
       await requireManifest(id)
-      host.assertStopped(id, 'quitar un veto')
+      host.assertStopped(id, 'removeBan')
 
       const config = (await readConfig(id)) ?? {}
       const quedan = bansOf(config).filter((ban) => ban.accountId !== accountId)
@@ -380,7 +375,7 @@ export function createEnshroudedService(host: GameHost) {
      */
     async installLoader(id: string, onProgress?: (detail: string) => void): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'instalar el cargador de mods')
+      host.assertStopped(id, 'installLoader')
 
       const release = await mods.latestLoader()
       await mods.installLoader(id, release, onProgress)
@@ -397,9 +392,9 @@ export function createEnshroudedService(host: GameHost) {
      */
     async removeLoader(id: string): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar el cargador de mods')
+      host.assertStopped(id, 'removeLoader')
       if (modsOf(manifest).length > 0) {
-        throw new Error('Quita antes los mods: sin Shroudtopia no se cargaría ninguno.')
+        throw new Error(t('core.en.mods.removeModsFirst'))
       }
       await mods.removeLoader(id)
       await dropStash(id, mods.LOADER_ID)
@@ -422,11 +417,11 @@ export function createEnshroudedService(host: GameHost) {
       onProgress?: (detail: string) => void
     ): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'instalar un mod')
+      host.assertStopped(id, 'installMod')
 
       // Sin cargador, un `.dll` en `mods/` no hace absolutamente nada.
       if (!(await mods.loaderInstalled(id))) {
-        onProgress?.('Instalando Shroudtopia, el cargador de mods')
+        onProgress?.(t('core.en.mods.installingLoader'))
         const release = await mods.latestLoader()
         await mods.installLoader(id, release, onProgress)
         await host.updateInstance(id, {
@@ -434,12 +429,12 @@ export function createEnshroudedService(host: GameHost) {
         })
       }
 
-      onProgress?.('Comprobando el paquete')
+      onProgress?.(t('core.en.mods.checking'))
       const staged = await mods.stageModFile(id, filePath)
 
       const actual = (await host.readManifest(id)) as EnshroudedManifest
       if (modsOf(actual).some((mod) => mod.id === staged.id)) {
-        throw new Error(`Ya hay un mod instalado que se llama «${staged.id}».`)
+        throw new Error(t('core.en.mods.exists', { mod: quote(staged.id) }))
       }
 
       const paths = await mods.placeStagedMod(id, staged)
@@ -462,9 +457,9 @@ export function createEnshroudedService(host: GameHost) {
     /** Quita un mod del servidor y del disco. */
     async removeMod(id: string, modId: string): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar un mod')
+      host.assertStopped(id, 'removeMod')
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.en.mods.notHere'))
 
       for (const path of ref.paths) {
         await rm(join(serverDir(id), ...path.split('/')), { recursive: true, force: true })
@@ -487,9 +482,9 @@ export function createEnshroudedService(host: GameHost) {
      */
     async setModEnabled(id: string, modId: string, enabled: boolean): Promise<ModsView> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'encender o apagar un mod')
+      host.assertStopped(id, 'toggleMod')
       const ref = modsOf(manifest).find((mod) => mod.id === modId)
-      if (!ref) throw new Error('Ese mod no está en este servidor.')
+      if (!ref) throw new Error(t('core.en.mods.notHere'))
 
       if (enabled) await unstashPaths(id, ref.id, ref.paths)
       else await stashPaths(id, ref.id, ref.paths)

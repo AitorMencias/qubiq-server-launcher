@@ -1,4 +1,5 @@
 import { fetchJson } from '../../../net/http'
+import { t } from '@shared/i18n'
 
 /**
  * Fabric (§4.5). La integración más limpia: su meta genera el jar de servidor
@@ -38,14 +39,14 @@ export async function stableVersions(force = false): Promise<string[]> {
 async function latestStableLoader(): Promise<string> {
   const { data } = await fetchJson<LoaderVersion[]>(`${META}/versions/loader`)
   const stable = data.find((v) => v.stable) ?? data[0]
-  if (!stable) throw new Error('Fabric no devolvió ninguna versión de loader.')
+  if (!stable) throw new Error(t('core.mc.fabric.noLoader'))
   return stable.version
 }
 
 async function latestStableInstaller(): Promise<string> {
   const { data } = await fetchJson<InstallerVersion[]>(`${META}/versions/installer`)
   const stable = data.find((v) => v.stable) ?? data[0]
-  if (!stable) throw new Error('Fabric no devolvió ninguna versión de instalador.')
+  if (!stable) throw new Error(t('core.mc.fabric.noInstaller'))
   return stable.version
 }
 

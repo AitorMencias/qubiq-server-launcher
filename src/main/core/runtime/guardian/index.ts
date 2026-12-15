@@ -23,6 +23,7 @@ import {
   type GuardianMessage
 } from './protocol'
 import { GUARDIAN_PROTOCOL, GUARDIAN_SOURCE } from './source'
+import { t } from '@shared/i18n'
 
 /**
  * El guardián: un proceso pequeño entre la app y cada servidor (§19.34).
@@ -117,7 +118,7 @@ async function compileGuardian(): Promise<string> {
   if (existsSync(exe)) return exe
 
   const csc = cscPath()
-  if (!csc) throw new Error('No está el compilador de .NET Framework (csc.exe).')
+  if (!csc) throw new Error(t('core.guardian.noCompiler'))
 
   await mkdir(dir, { recursive: true })
   const source = join(dir, `qubiq-guardian-${hash}.cs`)
@@ -132,7 +133,7 @@ async function compileGuardian(): Promise<string> {
   } catch (err) {
     const output = (err as { stdout?: string }).stdout?.trim()
     await rm(tmp, { force: true })
-    throw new Error(`No se pudo compilar el guardián.${output ? ` ${output}` : ''}`)
+    throw new Error(t('core.guardian.compileFailed', { output: output ?? '' }).trim())
   }
   await rename(tmp, exe)
   return exe
@@ -217,7 +218,7 @@ export async function launchGuarded(id: string, options: GuardedLaunch): Promise
   if (!guardianExited) killPid(guardian.pid)
   if (left?.kind === 'exit') return new EndedProcess(left.lines.map((l) => l.text), left.code)
   const message =
-    left?.kind === 'error' ? left.message : 'El guardián del servidor no respondió al arrancar.'
+    left?.kind === 'error' ? left.message : t('core.guardian.noAnswer')
   return new EndedProcess([], null, new Error(message))
 }
 
@@ -248,7 +249,7 @@ export async function reattachGuarded(id: string): Promise<Reattach | null> {
   }
   if (record.protocol !== GUARDIAN_PROTOCOL) {
     // De otra versión de la app. No se sabe hablar con él: no se toca.
-    return { kind: 'lost', reason: `su guardián es de otra versión de QubiQ (protocolo ${record.protocol})` }
+    return { kind: 'lost', reason: t('core.guardian.otherVersion', { protocol: record.protocol }) }
   }
 
   const proc = new GuardedProcess(id, record)
@@ -267,10 +268,10 @@ export async function reattachGuarded(id: string): Promise<Reattach | null> {
     return { kind: 'exited', code: late.code, ts: late.ts, lines: late.lines.map((l) => l.text) }
   }
   if (pidAlive(record.guardianPid)) {
-    return { kind: 'lost', reason: 'su guardián sigue vivo pero no contesta' }
+    return { kind: 'lost', reason: t('core.guardian.notAnswering') }
   }
   await forgetGuardian(id)
-  return { kind: 'lost', reason: 'su guardián ya no está' }
+  return { kind: 'lost', reason: t('core.guardian.gone') }
 }
 
 async function readRecord(id: string): Promise<GuardianRecord | null> {
@@ -512,9 +513,8 @@ export class GuardedProcess extends EventEmitter implements ServerProcess {
       'notice',
       'error',
       alive
-        ? `Se ha perdido la conexión con el servidor, que sigue en marcha sin control (proceso ${this.serverPid}). ` +
-            'Ciérralo desde el propio juego o desde el Administrador de tareas antes de volver a arrancarlo.'
-        : 'Se ha perdido la conexión con el servidor.'
+        ? t('core.guardian.lostAlive', { pid: this.serverPid ?? 0 })
+        : t('core.guardian.lostDead')
     )
     this.finish(null)
   }

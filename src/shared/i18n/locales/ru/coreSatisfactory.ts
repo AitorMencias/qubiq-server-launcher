@@ -1,0 +1,80 @@
+import type { coreSatisfactory as source } from '../es/coreSatisfactory'
+import type { Translation } from '../../types'
+
+export const coreSatisfactory: Translation<typeof source> = {
+  'core.sf.runFirst.listSessions': 'Чтобы увидеть сохранения, запустите сервер.',
+  'core.sf.runFirst.createGame': 'Чтобы создать игру, запустите сервер.',
+  'core.sf.runFirst.loadSave': 'Чтобы загрузить игру, запустите сервер.',
+  'core.sf.runFirst.saveNow': 'Чтобы сохранить игру, запустите сервер.',
+  'core.sf.runFirst.deleteSave': 'Чтобы удалить сохранение, запустите сервер.',
+  'core.sf.runFirst.deleteSession': 'Чтобы удалить игру, запустите сервер.',
+  'core.sf.runFirst.getOptions': 'Чтобы увидеть настройки, запустите сервер.',
+  'core.sf.runFirst.setOptions': 'Чтобы изменить настройки, запустите сервер.',
+  'core.sf.runFirst.getGameRules': 'Чтобы увидеть правила игры, запустите сервер.',
+  'core.sf.runFirst.setGameRules': 'Чтобы изменить правила игры, запустите сервер.',
+  'core.sf.runFirst.setClientPassword': 'Чтобы сменить пароль для игроков, запустите сервер.',
+  'core.sf.onlySatisfactory': 'Эта операция есть только для серверов Satisfactory.',
+  'core.sf.session.needsName': 'У игры должно быть название.',
+  'core.sf.session.deleteLoaded':
+    'Это загруженная сейчас игра. Сначала загрузите другую, чтобы не остаться ни с одной.',
+  'core.sf.mods.already': 'Этот мод уже есть на сервере.',
+  'core.sf.mods.installingLoader': 'Установка SML, загрузчика модов',
+  'core.sf.mods.notHere': 'Этого мода нет на сервере.',
+  'core.sf.mods.noLoaderVersion': 'Нет версии SML, которую можно установить.',
+  'core.sf.mods.noServerAnymore': '{mod} больше не публикует серверную версию.',
+  'core.sf.mods.removeModsFirst': 'Сначала удалите моды: без SML ни один из них не загрузится.',
+  'core.sf.mods.notOnDisk': 'Его нет в папке сервера.',
+  'core.sf.portBusy':
+    'Порт {port} уже занят другой программой. Смените его в разделе Конфигурация → Подключение или закройте то, что его использует.',
+  'core.sf.reliablePortBusy':
+    'Порт {port}, который Satisfactory всегда использует для обмена сообщениями, занят. Почти наверняка у вас уже запущен другой сервер Satisfactory: одновременно может работать только один, потому что этот порт нельзя сменить. Остановите другой и попробуйте снова.',
+  'core.sf.exitedOnStart': 'Сервер закрылся при запуске (код {code}).',
+  'core.sf.noAnswer': 'Сервер так и не ответил. Проверьте журнал консоли.',
+  'core.sf.passwordShort': 'Пароль администратора должен быть не короче 4 символов.',
+  'core.sf.install.downloading': 'Загрузка Satisfactory из Steam (около 15 ГБ в первый раз)',
+  'core.sf.install.firstStart': 'Первый запуск сервера',
+  'core.sf.install.claiming': 'Задаём серверу название и пароль',
+  'core.sf.install.creatingSession': 'Создание игры {session}',
+  'core.sf.missingExe': 'Нет исполняемого файла сервера. Переустановите его в разделе Конфигурация → Сервер.',
+  'core.sf.notResponding': 'Сервер не отвечает.',
+  'core.sf.noSession': 'Сервер запущен, но игра не загружена.',
+  'core.sf.sessionNotLoaded': 'Игра не догрузилась.',
+  'core.sf.log.joined': '{player} вошёл в игру',
+  'core.sf.log.directIp':
+    'Кто-то попытался войти по прямому IP, и игра его отклонила. Сервер нужно добавить из Satisfactory: Менеджер серверов → Добавить сервер, с адресом, который даёт приложение.',
+  'core.sf.log.stopping': 'Сервер закрывается по запросу приложения…',
+  'core.sf.log.apiReady': 'Панель сервера готова. Загружаем игру…',
+  'core.sf.log.sml': 'Загрузчик модов SML {version} работает.',
+  'core.sf.log.modLoaded': 'Мод загружен: {mod} {version}',
+  'core.sf.diag.portTitle': 'Порт уже занят',
+  'core.sf.diag.portDetail':
+    'Этот порт использует другая программа, или запущен другой сервер Satisfactory (может быть только один: порт 8888 для обмена сообщениями в игре всегда один и тот же). Смените порт в разделе Конфигурация → Подключение или остановите другой сервер.',
+  'core.sf.diag.crashedTitle': 'Сервер дал сбой',
+  'core.sf.diag.crashedDetail':
+    'Игра закрылась из-за внутренней ошибки. Если это повторится, попробуйте переустановить её в разделе Конфигурация → Сервер: файлы проверяются без повторной загрузки всего.',
+  'core.sf.diag.memoryTitle': 'Компьютеру не хватило памяти',
+  'core.sf.diag.memoryDetail':
+    'Satisfactory нужно 8 ГБ свободной памяти, а для больших игр или больше четырёх игроков — 16. Закройте другие программы (или игру, если она открыта на этом же компьютере) и запустите снова.',
+  'core.sf.diag.unknownTitle': 'Сервер неожиданно закрылся',
+  'core.sf.diag.unknownDetail':
+    'Код выхода {code}. Посмотрите последние строки консоли, чтобы понять, что случилось.',
+  'core.sf.api.claimed': 'Этот сервер уже занят владельцем: нужен пароль администратора.',
+  'core.sf.api.wrongPassword': 'Это не пароль администратора этого сервера.',
+  'core.sf.api.noPermission': 'У приложения недостаточно прав на этом сервере.',
+  'core.sf.api.expired': 'Сеанс с сервером истёк. Вход выполнится заново сам.',
+  'core.sf.api.notClaimed': 'У сервера ещё нет владельца.',
+  'core.sf.api.sessionRunning': 'На сервере идёт игра.',
+  'core.sf.api.timeout': 'Сервер не ответил вовремя.',
+  'core.sf.api.unreadable': 'Сервер ответил чем-то непонятным ({status}).',
+  'core.sf.ficsit.error': 'ficsit.app ответил ошибкой ({status}).',
+  'core.sf.ficsit.empty': 'ficsit.app ничего не вернул.',
+  'core.sf.ficsit.unreachable': 'Не удалось обратиться к ficsit.app: {message}',
+  'core.sf.ficsit.anonymous': 'аноним',
+  'core.sf.ficsit.clientOnly':
+    'Публикует версию только для игры, не для сервера: это клиентский мод, и каждый игрок ставит его себе.',
+  'core.sf.ficsit.noVersion': 'У мода {mod} нет опубликованной версии, которую можно установить.',
+  'core.sf.ficsit.noServerVersion':
+    '{mod} не публикует версию для выделенного сервера: это клиентский мод, и каждый игрок ставит его себе.',
+  'core.sf.ficsit.noDedicated': 'У {mod} нет версии для выделенного сервера.',
+  'core.sf.log.sessionLoaded': 'Игра загружена.',
+}

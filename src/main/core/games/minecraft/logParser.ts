@@ -1,5 +1,6 @@
 import type { Diagnosis, LogLevel } from '@shared/types'
 import type { ParsedEvent } from '../types'
+import { t } from '@shared/i18n'
 
 /**
  * Traducción del log de un servidor de Minecraft a eventos y a mensajes
@@ -155,10 +156,8 @@ export function diagnose(line: string): Diagnosis | null {
   if (/FAILED TO BIND TO PORT/i.test(line)) {
     return {
       code: 'port-in-use',
-      title: 'Ese puerto ya está ocupado',
-      detail:
-        'Otro programa (o quizá otro servidor tuyo ya arrancado) está usando el puerto. ' +
-        'Puedes cambiarlo y volver a intentarlo.',
+      title: t('core.mc.diag.portTitle'),
+      detail: t('core.mc.diag.portDetail'),
       action: { kind: 'change-port' }
     }
   }
@@ -166,10 +165,8 @@ export function diagnose(line: string): Diagnosis | null {
   if (/UnsupportedClassVersionError|has been compiled by a more recent version/i.test(line)) {
     return {
       code: 'java-too-old',
-      title: 'Esta versión necesita un Java más nuevo',
-      detail:
-        'El servidor se compiló con una versión de Java superior a la que se está usando. ' +
-        'Podemos descargar la correcta automáticamente.',
+      title: t('core.mc.diag.javaTitle'),
+      detail: t('core.mc.diag.javaDetail'),
       action: { kind: 'install-java' }
     }
   }
@@ -177,10 +174,8 @@ export function diagnose(line: string): Diagnosis | null {
   if (/java\.lang\.OutOfMemoryError/i.test(line)) {
     return {
       code: 'out-of-memory',
-      title: 'El servidor se quedó sin memoria',
-      detail:
-        'Con la RAM asignada actualmente no le llega. Subirla suele resolverlo, ' +
-        'siempre que tu equipo tenga margen.',
+      title: t('core.mc.diag.memoryTitle'),
+      detail: t('core.mc.diag.memoryDetail'),
       action: { kind: 'set-memory' }
     }
   }
@@ -188,10 +183,8 @@ export function diagnose(line: string): Diagnosis | null {
   if (/You need to agree to the EULA/i.test(line)) {
     return {
       code: 'eula',
-      title: 'Falta aceptar el EULA de Minecraft',
-      detail:
-        'Mojang exige aceptar sus condiciones antes de ejecutar un servidor. ' +
-        'Solo hay que confirmarlo una vez por servidor.',
+      title: t('core.mc.diag.eulaTitle'),
+      detail: t('core.mc.diag.eulaDetail'),
       action: { kind: 'accept-eula' }
     }
   }
@@ -199,8 +192,8 @@ export function diagnose(line: string): Diagnosis | null {
   if (/Address already in use/i.test(line)) {
     return {
       code: 'port-in-use',
-      title: 'Ese puerto ya está ocupado',
-      detail: 'Otro programa está usando el mismo puerto.',
+      title: t('core.mc.diag.portTitle'),
+      detail: t('core.mc.diag.portDetailShort'),
       action: { kind: 'change-port' }
     }
   }
@@ -221,10 +214,10 @@ export function diagnoseExit(exitCode: number | null, recentLines: string[]): Di
   const tail = recentLines.slice(-6).join('\n').trim()
   return {
     code: 'unknown-exit',
-    title: 'El servidor se cerró inesperadamente',
+    title: t('core.mc.diag.crashTitle'),
     detail:
       tail.length > 0
-        ? `Código de salida ${exitCode}. Últimas líneas del registro:\n${tail}`
-        : `Código de salida ${exitCode}. No hubo mensajes en el registro.`
+        ? t('core.mc.diag.exitTail', { code: String(exitCode), tail })
+        : t('core.mc.diag.exitEmpty', { code: String(exitCode) })
   }
 }

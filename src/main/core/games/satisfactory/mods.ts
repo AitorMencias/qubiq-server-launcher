@@ -5,6 +5,7 @@ import { download } from '../../net/downloader'
 import { USER_AGENT } from '../../net/http'
 import { serverDir } from '../../paths'
 import { extractZip, placeFiles, resetStaging, type Placement } from '../modFiles'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Mods de Satisfactory, de ficsit.app (el repositorio oficial de la comunidad,
@@ -99,19 +100,19 @@ async function query<T>(
       signal: controller.signal
     })
     if (!response.ok) {
-      throw new FicsitError(`ficsit.app ha contestado con un error (${response.status}).`)
+      throw new FicsitError(t('core.sf.ficsit.error', { status: response.status }))
     }
     const body = (await response.json()) as { data?: T; errors?: { message: string }[] }
     // ficsit devuelve datos y errores a la vez cuando falla solo una parte (por
     // ejemplo `sml_version` de un mod antiguo). Con datos, se sigue.
     if (!body.data) {
-      throw new FicsitError(body.errors?.[0]?.message ?? 'ficsit.app no ha devuelto nada.')
+      throw new FicsitError(body.errors?.[0]?.message ?? t('core.sf.ficsit.empty'))
     }
     return body.data
   } catch (err) {
     if (err instanceof FicsitError) throw err
     const message = err instanceof Error ? err.message : String(err)
-    throw new FicsitError(`No se ha podido consultar ficsit.app: ${message}`)
+    throw new FicsitError(t('core.sf.ficsit.unreachable', { message }))
   } finally {
     clearTimeout(timer)
   }
@@ -168,7 +169,7 @@ function toCatalogItem(mod: FicsitMod): ModCatalogItem {
   return {
     id: mod.mod_reference,
     name: mod.name,
-    author: mod.authors?.[0]?.user?.username ?? 'anónimo',
+    author: mod.authors?.[0]?.user?.username ?? t('core.sf.ficsit.anonymous'),
     summary: mod.short_description,
     downloads: mod.downloads,
     version: newest?.version ?? null,
@@ -177,9 +178,7 @@ function toCatalogItem(mod: FicsitMod): ModCatalogItem {
     ...(forServer
       ? {}
       : {
-          clientOnlyReason:
-            'Solo publica versión para el juego, no para servidor: es un mod de cliente y cada ' +
-            'jugador se lo instala en el suyo.'
+          clientOnlyReason: t('core.sf.ficsit.clientOnly')
         })
   }
 }
@@ -357,9 +356,7 @@ export async function planInstall(
       const versiones = resueltas.get(pendiente.id) ?? []
       if (versiones.length === 0) {
         if (pendiente.id === modId) {
-          throw new FicsitError(
-            `El mod «${modId}» no tiene ninguna versión publicada que se pueda instalar.`
-          )
+          throw new FicsitError(t('core.sf.ficsit.noVersion', { mod: quote(modId) }))
         }
         // Una dependencia que ficsit no conoce: se avisa, pero no se aborta.
         clientOnly.push(pendiente.id)
@@ -370,8 +367,7 @@ export async function planInstall(
       if (!elegida) {
         if (pendiente.id === modId) {
           throw new FicsitError(
-            `«${nombres.get(modId)?.name ?? modId}» no publica versión para servidor dedicado: ` +
-              'es un mod de cliente y cada jugador se lo instala en el suyo.'
+            t('core.sf.ficsit.noServerVersion', { mod: quote(nombres.get(modId)?.name ?? modId) })
           )
         }
         clientOnly.push(nombres.get(pendiente.id)?.name ?? pendiente.id)
@@ -431,20 +427,20 @@ export async function installPackage(
 ): Promise<string[]> {
   const target = targetFor(version)
   if (!target) {
-    throw new FicsitError(`«${modId}» no tiene versión para servidor dedicado.`)
+    throw new FicsitError(t('core.sf.ficsit.noDedicated', { mod: quote(modId) }))
   }
 
   const staging = await resetStaging(instanceId)
   try {
     const zip = join(staging, `${modId}.zip`)
-    onProgress?.(`Descargando ${modId} ${version.version}`)
+    onProgress?.(t('core.download.versioned', { name: modId, version: version.version }))
     await download({
       url: `${API}${target.link}`,
       destination: zip,
       expectedHash: { algorithm: 'sha256', value: target.hash }
     })
 
-    onProgress?.(`Colocando ${modId}`)
+    onProgress?.(t('core.mods.placing', { name: modId }))
     const contenido = join(staging, 'contenido')
     await extractZip(zip, contenido)
 

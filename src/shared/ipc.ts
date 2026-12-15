@@ -26,6 +26,10 @@ export const IPC = {
   aboutOpenLicense: 'app:about:license',
   aboutOpenNotices: 'app:about:notices',
 
+  // Aviso de versión nueva de la app (solo avisa: no descarga nada)
+  appUpdateCheck: 'app:update:check',
+  appUpdateDismiss: 'app:update:dismiss',
+
   // Instancias
   listInstances: 'instances:list',
   getInstance: 'instances:get',

@@ -4,6 +4,7 @@ import { X509Certificate } from 'node:crypto'
 import { runPowerShell, psQuote } from '../system/powershell'
 import { ensureDir } from '../paths'
 import { randomId } from './crypto'
+import { t } from '@shared/i18n'
 
 /**
  * Certificado del acceso remoto.
@@ -100,7 +101,7 @@ try {
 `
   const result = await runPowerShell(script, 60_000)
   if (result.exitCode !== 0) {
-    throw new Error((result.stderr || result.stdout).trim() || `PowerShell salió con ${result.exitCode}`)
+    throw new Error((result.stderr || result.stdout).trim() || t('core.remote.powershellExit', { code: String(result.exitCode) }))
   }
   return loadCertificate(dir, passphrase)
 }

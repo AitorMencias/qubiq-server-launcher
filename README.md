@@ -100,9 +100,11 @@ Lo que un juego no deja hacer, la app lo dice en vez de esconderlo.
   permisos. Desactivado de serie. También se pueden manejar desde aquí los servidores de **otro
   QubiQ**, con los mismos límites.
 - **Diez idiomas.** Español, inglés, ruso, alemán, italiano, francés, portugués, chino, hindi y
-  japonés. Arranca en el de Windows y se cambia en *Configuración de la app*. Algunos mensajes de
-  error todavía salen solo en español.
+  japonés, mensajes de error e instalación incluidos. Arranca en el de Windows y se cambia en
+  *Configuración de la app*.
 - **Carpeta de datos movible.** Se puede llevar a otro disco desde *Configuración de la app*.
+- **Aviso de versión nueva.** Cuando se publica una, la app lo dice con un enlace a su página. No
+  descarga ni instala nada sola, y el aviso se puede desactivar.
 
 ---
 
@@ -114,8 +116,9 @@ borra tus partidas. Se pueden llevar a otra carpeta desde *Configuración de la 
 datos*.
 
 **La app no envía telemetría ni estadísticas de uso.** Solo se conecta a internet para lo que
-hace falta (descargar un servidor, buscar mods, comprobar si se puede entrar desde fuera…), y
-avisa de los juegos que anuncian el servidor en una lista pública. El detalle de cada conexión está
+hace falta (descargar un servidor, buscar mods, comprobar si se puede entrar desde fuera…) y, una
+vez al día, para ver si hay una versión nueva de la app (se puede desactivar; no instala nada sola).
+Avisa de los juegos que anuncian el servidor en una lista pública. El detalle de cada conexión está
 en [PRIVACIDAD.md](PRIVACIDAD.md).
 
 ---

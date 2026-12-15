@@ -7,6 +7,7 @@ import {
   listBranches,
   type SteamBranch
 } from '../tools/steamcmd'
+import { quote, t, type MessageKey } from '@shared/i18n'
 
 /**
  * Las ramas de Steam, vistas como «versiones» de un servidor.
@@ -24,10 +25,10 @@ import {
  */
 
 /** Nombres en cristiano de las ramas que se repiten entre juegos. */
-const KNOWN_LABELS: Record<string, string> = {
-  public: 'La de siempre',
-  experimental: 'Experimental',
-  beta: 'Beta'
+const KNOWN_LABELS: Record<string, MessageKey> = {
+  public: 'core.branch.public',
+  experimental: 'core.branch.experimental',
+  beta: 'core.branch.beta'
 }
 
 /**
@@ -37,20 +38,21 @@ const KNOWN_LABELS: Record<string, string> = {
  * es la misma que ve el usuario en Steam, y así coinciden.
  */
 export function branchLabel(branch: SteamBranch): string {
-  return KNOWN_LABELS[branch.name] ?? branch.description ?? branch.name
+  const known = KNOWN_LABELS[branch.name]
+  return known ? t(known) : (branch.description ?? branch.name)
 }
 
 /** Debajo del nombre: qué es esa rama, sin repetir lo que ya dice la etiqueta. */
 function branchDescription(branch: SteamBranch): string | undefined {
   if (branch.name === DEFAULT_BRANCH) {
-    return 'La versión que juega todo el mundo. Es la que tienen tus amigos.'
+    return t('core.branch.publicHelp')
   }
   if (branch.name === 'experimental') {
-    return 'Lo que el estudio está probando. Va por delante, pero puede fallar.'
+    return t('core.branch.experimentalHelp')
   }
   // En las ramas antiguas la etiqueta YA es la descripción del estudio, así que
   // repetirla sobraría; lo que aporta es que es una versión anterior.
-  return branch.description ? undefined : 'Rama publicada por el estudio.'
+  return branch.description ? undefined : t('core.branch.otherHelp')
 }
 
 /**
@@ -122,9 +124,7 @@ export async function requireBranch(appId: number, branchName: string): Promise<
   const found = branches.find((b) => b.name === branchName)
   if (!found) {
     const disponibles = branches.map((b) => b.name).join(', ')
-    throw new Error(
-      `Steam ya no publica la versión «${branchName}» de este servidor. Disponibles: ${disponibles}.`
-    )
+    throw new Error(t('core.branch.gone', { branch: quote(branchName), available: disponibles }))
   }
   return found.name
 }

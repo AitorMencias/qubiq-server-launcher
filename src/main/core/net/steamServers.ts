@@ -1,4 +1,5 @@
 import { fetchJsonDirect } from './http'
+import { t } from '@shared/i18n'
 
 /**
  * Comprobación desde internet para juegos de Steam: la alternativa a
@@ -48,7 +49,7 @@ const ENDPOINT = 'https://api.steampowered.com/ISteamApps/GetServersAtAddress/v0
 
 export function parseServersAtAddress(body: ApiResponse): SteamRegisteredServer[] {
   if (!body?.response?.success) {
-    throw new Error(`Steam no pudo consultar la dirección: ${body?.response?.message ?? 'sin detalle'}`)
+    throw new Error(t('core.steamApi.failed', { detail: body?.response?.message ?? t('core.steamApi.noDetail') }))
   }
   return (body.response.servers ?? []).map((s) => ({
     addr: s.addr,
@@ -61,7 +62,7 @@ export function parseServersAtAddress(body: ApiResponse): SteamRegisteredServer[
 }
 
 export async function serversAtAddress(ip: string): Promise<SteamRegisteredServer[]> {
-  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) throw new Error(`IP no válida: ${ip}`)
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) throw new Error(t('core.steamApi.badIp', { ip }))
   const body = await fetchJsonDirect<ApiResponse>(`${ENDPOINT}?addr=${ip}&format=json`, 15_000)
   return parseServersAtAddress(body)
 }

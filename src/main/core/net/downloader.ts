@@ -6,6 +6,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createReadStream } from 'node:fs'
 import { USER_AGENT, HttpError } from './http'
+import { t } from '@shared/i18n'
 
 /**
  * Descargas con verificación de integridad (§12).
@@ -32,10 +33,7 @@ export class IntegrityError extends Error {
     readonly expected: string,
     readonly actual: string
   ) {
-    super(
-      `La descarga de ${url} no coincide con el hash publicado. ` +
-        `Esperado ${expected}, obtenido ${actual}.`
-    )
+    super(t('core.download.integrity', { url, expected, actual }))
     this.name = 'IntegrityError'
   }
 }
@@ -77,7 +75,7 @@ export async function download(options: DownloadOptions): Promise<string> {
 
   const res = await fetch(url, { headers: { 'user-agent': USER_AGENT }, signal })
   if (!res.ok || !res.body) {
-    throw new HttpError(`${res.status} ${res.statusText} al descargar ${url}`, res.status, url)
+    throw new HttpError(t('core.download.status', { status: `${res.status} ${res.statusText}`, url }), res.status, url)
   }
 
   const lengthHeader = res.headers.get('content-length')

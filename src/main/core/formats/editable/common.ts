@@ -5,6 +5,7 @@ import type {
   EditableConfig
 } from '@shared/editableConfig'
 import { pathKey } from '@shared/editableConfig'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Piezas comunes de los editores de `core/formats/editable/`.
@@ -165,16 +166,16 @@ export function optionName(option: ConfigOption): string {
  * Los errores van dirigidos al usuario: se enseñan tal cual.
  */
 export function normalizeChange(option: ConfigOption, value: ConfigChangeValue): ConfigChangeValue {
-  const name = `«${optionName(option)}»`
+  const name = quote(optionName(option))
   if (!option.editable) {
-    throw new Error(`${name} no se puede cambiar desde aquí: ${option.readOnlyReason ?? 'formato no admitido'}.`)
+    throw new Error(t('core.config.readOnly', { name, reason: option.readOnlyReason ?? t('core.config.ro.notSupported') }))
   }
 
   switch (option.type) {
     case 'boolean': {
       if (typeof value === 'boolean') return value
       if (value === 'true' || value === 'false') return value === 'true'
-      throw new Error(`${name} tiene que ser sí o no.`)
+      throw new Error(t('core.config.mustBeBoolean', { name }))
     }
     case 'integer': {
       // Como texto: hay mods con enteros de 64 bits (9223372036854775807) que
@@ -183,42 +184,42 @@ export function normalizeChange(option: ConfigOption, value: ConfigChangeValue):
       if (!/^-?\d+$/.test(text)) {
         throw new Error(
           Number.isFinite(Number(text)) && text !== ''
-            ? `${name} tiene que ser un número entero, sin decimales.`
-            : `${name} tiene que ser un número.`
+            ? t('core.config.mustBeInteger', { name })
+            : t('core.config.mustBeNumber', { name })
         )
       }
       const n = Number(text)
       if (option.min !== undefined && n < option.min) {
-        throw new Error(`${name} no puede ser menor que ${option.min}.`)
+        throw new Error(t('core.config.min', { name, min: option.min }))
       }
       if (option.max !== undefined && n > option.max) {
-        throw new Error(`${name} no puede ser mayor que ${option.max}.`)
+        throw new Error(t('core.config.max', { name, max: option.max }))
       }
       return text
     }
     case 'number': {
       const n = typeof value === 'number' ? value : Number(String(value).trim())
       if (String(value).trim() === '' || !Number.isFinite(n)) {
-        throw new Error(`${name} tiene que ser un número.`)
+        throw new Error(t('core.config.mustBeNumber', { name }))
       }
       if (option.min !== undefined && n < option.min) {
-        throw new Error(`${name} no puede ser menor que ${option.min}.`)
+        throw new Error(t('core.config.min', { name, min: option.min }))
       }
       if (option.max !== undefined && n > option.max) {
-        throw new Error(`${name} no puede ser mayor que ${option.max}.`)
+        throw new Error(t('core.config.max', { name, max: option.max }))
       }
       return n
     }
     case 'text': {
       const text = String(value)
-      if (/[\r\n]/.test(text)) throw new Error(`${name} no admite saltos de línea.`)
+      if (/[\r\n]/.test(text)) throw new Error(t('core.config.noNewlines', { name }))
       if (option.allowed && !option.allowed.includes(text)) {
-        throw new Error(`${name} tiene que ser uno de estos: ${option.allowed.join(', ')}.`)
+        throw new Error(t('core.config.allowed', { name, allowed: option.allowed.join(', ') }))
       }
       return text
     }
     case 'list': {
-      if (!Array.isArray(value)) throw new Error(`${name} tiene que ser una lista.`)
+      if (!Array.isArray(value)) throw new Error(t('core.config.mustBeList', { name }))
       const items = value.map((v) => String(v).trim()).filter((v) => v !== '')
       return items
     }
@@ -266,9 +267,7 @@ export function resolveChanges<T extends { option: ConfigOption }>(
   for (const change of changes) {
     const record = byPath.get(pathKey(change.path))
     if (!record) {
-      throw new Error(
-        `La opción «${change.path.join('.')}» ya no está en el fichero. Vuelve a abrirlo por si ha cambiado.`
-      )
+      throw new Error(t('core.config.optionGone', { name: quote(change.path.join('.')) }))
     }
     if (unchanged(record.option, change.value)) continue
     resolved.push({ record, value: normalizeChange(record.option, change.value) })
@@ -300,7 +299,7 @@ export function finalizeOptions(options: ConfigOption[]): void {
   for (const option of options) {
     if (option.type === 'text' && option.editable && /[\r\n]/.test(option.value)) {
       option.editable = false
-      option.readOnlyReason = 'es un texto de varias líneas'
+      option.readOnlyReason = t('core.config.ro.multiline')
     }
   }
 }

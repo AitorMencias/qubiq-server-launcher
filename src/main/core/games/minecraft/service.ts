@@ -14,12 +14,14 @@ import type { JournalInput } from '@shared/journal'
 import { officialPluginById, serverPropertiesFor } from '@shared/games/minecraft/officialPlugins'
 import type { OfficialPluginStatus } from '@shared/games/minecraft/officialPlugins'
 import { serverDir } from '../../paths'
+import type { StopAction } from '../../stopActions'
 import { PropertiesFile } from './config/properties'
 import * as content from './content/manager'
 import * as contentConfig from './content/config'
 import * as official from './content/official'
 import * as worlds from './worlds/manager'
 import { describeStartFile, startFilesIn } from './custom/inspect'
+import { t } from '@shared/i18n'
 
 /**
  * Operaciones exclusivas de Minecraft: `server.properties`, plugins y mods,
@@ -35,7 +37,7 @@ export interface GameHost {
   readManifest(id: string): Promise<InstanceManifest | null>
   updateInstance(id: string, changes: ManifestChanges): Promise<InstanceManifest>
   /** Lanza un error legible si el servidor está en marcha. */
-  assertStopped(id: string, action: string): void
+  assertStopped(id: string, action: StopAction): void
   createBackup(id: string, reason?: string, automatic?: boolean): Promise<BackupInfo>
   /** Apunta algo en el historial del servidor (la moderación que hace cada juego). */
   journal(id: string, input: JournalInput): void
@@ -48,9 +50,9 @@ function propertiesPath(id: string): string {
 export function createMinecraftService(host: GameHost) {
   async function requireManifest(id: string): Promise<MinecraftManifest> {
     const manifest = await host.readManifest(id)
-    if (!manifest) throw new Error(`No existe la instancia ${id}.`)
+    if (!manifest) throw new Error(t('core.instance.notFound', { id }))
     if (manifest.game !== 'minecraft') {
-      throw new Error('Esta operación solo existe para servidores de Minecraft.')
+      throw new Error(t('core.mc.onlyMinecraft'))
     }
     return manifest
   }
@@ -92,10 +94,7 @@ export function createMinecraftService(host: GameHost) {
       values: Record<string, string>
     ): Promise<Record<string, string>> {
       await requireManifest(id)
-      host.assertStopped(
-        id,
-        'cambiar su configuración. Si no, la sobrescribirá al cerrarse'
-      )
+      host.assertStopped(id, 'changeProperties')
       return writeProperties(id, values)
     },
 
@@ -114,13 +113,13 @@ export function createMinecraftService(host: GameHost) {
 
     async setContentEnabled(id: string, fileName: string, enabled: boolean): Promise<ContentInfo> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'activar o desactivar plugins y mods')
+      host.assertStopped(id, 'togglePlugins')
       return content.setEnabled(id, manifest.data.distribution, fileName, enabled)
     },
 
     async removeContent(id: string, fileName: string): Promise<ContentInfo> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'borrar plugins o mods')
+      host.assertStopped(id, 'deletePlugins')
       return content.removeContent(id, manifest.data.distribution, fileName)
     },
 
@@ -147,7 +146,7 @@ export function createMinecraftService(host: GameHost) {
       changes: ConfigChange[]
     ): Promise<ContentConfigSaveResult> {
       await requireManifest(id)
-      host.assertStopped(id, 'cambiar la configuración de un plugin o mod. Si no, la sobrescribirá al cerrarse')
+      host.assertStopped(id, 'editContentConfig')
       return contentConfig.writeConfig(id, path, hash, changes)
     },
 
@@ -180,7 +179,7 @@ export function createMinecraftService(host: GameHost) {
       role?: string
     ): Promise<OfficialPluginStatus[]> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'instalar un plugin')
+      host.assertStopped(id, 'installPlugin')
 
       const result = await official.install(id, manifest.data.distribution, pluginId, role)
 
@@ -201,7 +200,7 @@ export function createMinecraftService(host: GameHost) {
       removeConfig = false
     ): Promise<OfficialPluginStatus[]> {
       const manifest = await requireManifest(id)
-      host.assertStopped(id, 'quitar un plugin')
+      host.assertStopped(id, 'removePlugin')
       return official.uninstall(id, manifest.data.distribution, pluginId, removeConfig)
     },
 
@@ -213,7 +212,7 @@ export function createMinecraftService(host: GameHost) {
       const manifest = await requireManifest(id)
       // El plugin lee su configuración al arrancar: cambiarla en caliente no
       // tendría efecto y daría una falsa sensación de haberlo aplicado.
-      host.assertStopped(id, 'cambiar la configuración de un plugin')
+      host.assertStopped(id, 'editPluginConfig')
       return official.writeConfig(id, manifest.data.distribution, pluginId, values)
     },
 
@@ -229,21 +228,21 @@ export function createMinecraftService(host: GameHost) {
 
     async createWorld(id: string, request: CreateWorldRequest): Promise<WorldInfo[]> {
       await requireManifest(id)
-      host.assertStopped(id, 'crear un mundo')
+      host.assertStopped(id, 'createWorld')
       await worlds.createWorld(id, request)
       return worlds.listWorlds(id)
     },
 
     async activateWorld(id: string, name: string): Promise<WorldInfo[]> {
       await requireManifest(id)
-      host.assertStopped(id, 'cambiar de mundo')
+      host.assertStopped(id, 'switchWorld')
       await worlds.activateWorld(id, name)
       return worlds.listWorlds(id)
     },
 
     async deleteWorld(id: string, name: string): Promise<WorldInfo[]> {
       await requireManifest(id)
-      host.assertStopped(id, 'borrar un mundo')
+      host.assertStopped(id, 'deleteWorld')
 
       // Un mundo borrado no se recupera, así que antes se guarda una copia,
       // igual que se hace antes de reinstalar o restaurar (§12).
@@ -273,8 +272,8 @@ export function createMinecraftService(host: GameHost) {
     async setStartFile(id: string, path: string): Promise<InstanceManifest> {
       const manifest = await requireManifest(id)
       const custom = manifest.data.custom
-      if (!custom) throw new Error('Solo los servidores a medida eligen su archivo de inicio.')
-      host.assertStopped(id, 'cambiarle el archivo de inicio')
+      if (!custom) throw new Error(t('core.mc.custom.onlyCustomStart'))
+      host.assertStopped(id, 'changeStartFile')
       const start = await describeStartFile(serverDir(id), path)
       return host.updateInstance(id, {
         data: { custom: { ...custom, startFile: start.path, memory: start.memory } }

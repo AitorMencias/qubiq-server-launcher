@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { download } from '../../net/downloader'
 import { fetchJsonDirect } from '../../net/http'
 import { dataDirFor } from './adapter'
+import { quote, t } from '@shared/i18n'
 
 /**
  * Mods de Factorio, del portal oficial.
@@ -165,7 +166,7 @@ export async function installMod(
 ): Promise<InstalledMod> {
   const mod = await fetchJsonDirect<PortalMod>(`${PORTAL}/api/mods/${encodeURIComponent(modName)}/full`)
   const release = pickRelease(mod.releases ?? [], gameVersion)
-  if (!release) throw new Error(`El mod «${modName}» no tiene ninguna versión publicada.`)
+  if (!release) throw new Error(t('core.fa.mods.noRelease', { mod: quote(modName) }))
 
   const url =
     `${PORTAL}${release.download_url}` +
@@ -245,7 +246,7 @@ export async function setModEnabled(id: string, name: string, enabled: boolean):
 }
 
 export async function removeMod(id: string, name: string): Promise<void> {
-  if (name === 'base') throw new Error('El mod base es el propio juego: no se puede quitar.')
+  if (name === 'base') throw new Error(t('core.fa.mods.baseIsGame'))
   for (const entry of await readdir(modsDir(id)).catch(() => [])) {
     if (entry.toLowerCase().startsWith(`${name.toLowerCase()}_`) && entry.endsWith('.zip')) {
       await rm(join(modsDir(id), entry), { force: true })
@@ -297,11 +298,11 @@ export async function loginToPortal(
   })
   if (!response.ok) {
     if (response.status === 401) {
-      throw new Error('factorio.com no acepta ese usuario y esa contraseña.')
+      throw new Error(t('core.fa.login.badCredentials'))
     }
-    throw new Error(`factorio.com contestó con un error (${response.status}).`)
+    throw new Error(t('core.fa.login.error', { status: response.status }))
   }
   const data = (await response.json()) as { token?: string; username?: string }
-  if (!data.token) throw new Error('factorio.com no ha devuelto un token.')
+  if (!data.token) throw new Error(t('core.fa.login.noToken'))
   return { username: data.username ?? username, token: data.token }
 }

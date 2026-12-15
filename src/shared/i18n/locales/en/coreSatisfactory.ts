@@ -1,0 +1,80 @@
+import type { coreSatisfactory as source } from '../es/coreSatisfactory'
+import type { Translation } from '../../types'
+
+export const coreSatisfactory: Translation<typeof source> = {
+  'core.sf.runFirst.listSessions': 'You need to start the server to see the saves.',
+  'core.sf.runFirst.createGame': 'You need to start the server to create a game.',
+  'core.sf.runFirst.loadSave': 'You need to start the server to load a game.',
+  'core.sf.runFirst.saveNow': 'You need to start the server to save the game.',
+  'core.sf.runFirst.deleteSave': 'You need to start the server to delete a save.',
+  'core.sf.runFirst.deleteSession': 'You need to start the server to delete a game.',
+  'core.sf.runFirst.getOptions': 'You need to start the server to see the settings.',
+  'core.sf.runFirst.setOptions': 'You need to start the server to change the settings.',
+  'core.sf.runFirst.getGameRules': 'You need to start the server to see the game rules.',
+  'core.sf.runFirst.setGameRules': 'You need to start the server to change the game rules.',
+  'core.sf.runFirst.setClientPassword': 'You need to start the server to change the players’ password.',
+  'core.sf.onlySatisfactory': 'This operation only exists for Satisfactory servers.',
+  'core.sf.session.needsName': 'The game needs a name.',
+  'core.sf.session.deleteLoaded':
+    'That’s the game that’s loaded. Load another one before deleting it, so you’re not left without any.',
+  'core.sf.mods.already': 'That mod is already on this server.',
+  'core.sf.mods.installingLoader': 'Installing SML, the mod loader',
+  'core.sf.mods.notHere': 'That mod isn’t on this server.',
+  'core.sf.mods.noLoaderVersion': 'There’s no SML version that can be installed.',
+  'core.sf.mods.noServerAnymore': '{mod} no longer publishes a server version.',
+  'core.sf.mods.removeModsFirst': 'Remove the mods first: without SML none of them would load.',
+  'core.sf.mods.notOnDisk': 'It isn’t in the server folder.',
+  'core.sf.portBusy':
+    'Port {port} is already taken by another program. Change it in Configuration → Connection, or close whatever is using it.',
+  'core.sf.reliablePortBusy':
+    'Port {port}, which Satisfactory always uses for its messaging, is taken. You almost certainly have another Satisfactory server running: there can only be one at a time, because that port can’t be changed. Stop the other one and try again.',
+  'core.sf.exitedOnStart': 'The server closed while starting (code {code}).',
+  'core.sf.noAnswer': 'The server never responded. Check the console log.',
+  'core.sf.passwordShort': 'The administrator password has to be at least 4 characters long.',
+  'core.sf.install.downloading': 'Downloading Satisfactory from Steam (about 15 GB the first time)',
+  'core.sf.install.firstStart': 'Starting the server for the first time',
+  'core.sf.install.claiming': 'Giving the server its name and password',
+  'core.sf.install.creatingSession': 'Creating the game {session}',
+  'core.sf.missingExe': 'The server executable is missing. Reinstall it from Configuration → Server.',
+  'core.sf.notResponding': 'The server isn’t responding.',
+  'core.sf.noSession': 'The server is running but has no game loaded.',
+  'core.sf.sessionNotLoaded': 'The game didn’t finish loading.',
+  'core.sf.log.joined': '{player} has joined the game',
+  'core.sf.log.directIp':
+    'Someone tried to join with a direct IP connection and the game rejected it. The server has to be added from Satisfactory: Server Manager → Add Server, with the address the app gives.',
+  'core.sf.log.stopping': 'Shutting down the server at the app’s request…',
+  'core.sf.log.apiReady': 'Server panel ready. Loading the game…',
+  'core.sf.log.sml': 'SML mod loader {version} running.',
+  'core.sf.log.modLoaded': 'Mod loaded: {mod} {version}',
+  'core.sf.diag.portTitle': 'The port is already in use',
+  'core.sf.diag.portDetail':
+    'Another program is using that port, or there’s another Satisfactory server running (there can only be one: port 8888 for the game’s messaging is always the same). Change the port in Configuration → Connection or stop the other server.',
+  'core.sf.diag.crashedTitle': 'The server has failed',
+  'core.sf.diag.crashedDetail':
+    'The game closed because of an internal error. If it happens again, try reinstalling it from Configuration → Server: it checks the files without downloading everything again.',
+  'core.sf.diag.memoryTitle': 'The computer ran out of memory',
+  'core.sf.diag.memoryDetail':
+    'Satisfactory needs 8 GB free, and 16 with big games or more than four players. Close other programs (or the game, if you have it open on this same computer) and start it again.',
+  'core.sf.diag.unknownTitle': 'The server closed unexpectedly',
+  'core.sf.diag.unknownDetail':
+    'Exit code {code}. Look at the last lines of the console to see what happened.',
+  'core.sf.api.claimed': 'This server has already been claimed: the administrator password is needed.',
+  'core.sf.api.wrongPassword': 'That administrator password isn’t this server’s.',
+  'core.sf.api.noPermission': 'The app doesn’t have enough permissions on this server.',
+  'core.sf.api.expired': 'The session with the server has expired. It will sign in again by itself.',
+  'core.sf.api.notClaimed': 'The server hasn’t been claimed yet.',
+  'core.sf.api.sessionRunning': 'There’s a game running on the server.',
+  'core.sf.api.timeout': 'The server didn’t respond in time.',
+  'core.sf.api.unreadable': 'The server responded with something that can’t be understood ({status}).',
+  'core.sf.ficsit.error': 'ficsit.app responded with an error ({status}).',
+  'core.sf.ficsit.empty': 'ficsit.app returned nothing.',
+  'core.sf.ficsit.unreachable': 'ficsit.app couldn’t be reached: {message}',
+  'core.sf.ficsit.anonymous': 'anonymous',
+  'core.sf.ficsit.clientOnly':
+    'It only publishes a version for the game, not for servers: it’s a client mod and each player installs it on their own.',
+  'core.sf.ficsit.noVersion': 'The mod {mod} has no published version that can be installed.',
+  'core.sf.ficsit.noServerVersion':
+    '{mod} doesn’t publish a version for dedicated servers: it’s a client mod and each player installs it on their own.',
+  'core.sf.ficsit.noDedicated': '{mod} has no version for dedicated servers.',
+  'core.sf.log.sessionLoaded': 'Game loaded.',
+}

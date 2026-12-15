@@ -1,0 +1,80 @@
+import type { coreSatisfactory as source } from '../es/coreSatisfactory'
+import type { Translation } from '../../types'
+
+export const coreSatisfactory: Translation<typeof source> = {
+  'core.sf.runFirst.listSessions': 'É preciso ligar o servidor para ver as partidas.',
+  'core.sf.runFirst.createGame': 'É preciso ligar o servidor para criar uma partida.',
+  'core.sf.runFirst.loadSave': 'É preciso ligar o servidor para carregar uma partida.',
+  'core.sf.runFirst.saveNow': 'É preciso ligar o servidor para salvar a partida.',
+  'core.sf.runFirst.deleteSave': 'É preciso ligar o servidor para apagar um salvamento.',
+  'core.sf.runFirst.deleteSession': 'É preciso ligar o servidor para apagar uma partida.',
+  'core.sf.runFirst.getOptions': 'É preciso ligar o servidor para ver as configurações.',
+  'core.sf.runFirst.setOptions': 'É preciso ligar o servidor para mudar as configurações.',
+  'core.sf.runFirst.getGameRules': 'É preciso ligar o servidor para ver as regras da partida.',
+  'core.sf.runFirst.setGameRules': 'É preciso ligar o servidor para mudar as regras da partida.',
+  'core.sf.runFirst.setClientPassword': 'É preciso ligar o servidor para mudar a senha dos jogadores.',
+  'core.sf.onlySatisfactory': 'Esta operação só existe para servidores de Satisfactory.',
+  'core.sf.session.needsName': 'A partida precisa de um nome.',
+  'core.sf.session.deleteLoaded':
+    'Essa é a partida carregada. Carregue outra antes de apagá-la, para não ficar sem nenhuma.',
+  'core.sf.mods.already': 'Esse mod já está neste servidor.',
+  'core.sf.mods.installingLoader': 'Instalando o SML, o carregador de mods',
+  'core.sf.mods.notHere': 'Esse mod não está neste servidor.',
+  'core.sf.mods.noLoaderVersion': 'Não há nenhuma versão do SML que possa ser instalada.',
+  'core.sf.mods.noServerAnymore': '{mod} não publica mais versão para servidor.',
+  'core.sf.mods.removeModsFirst': 'Tire os mods antes: sem o SML, nenhum seria carregado.',
+  'core.sf.mods.notOnDisk': 'Não está na pasta do servidor.',
+  'core.sf.portBusy':
+    'A porta {port} já está ocupada por outro programa. Mude-a em Configuração → Conexão, ou feche o que estiver usando.',
+  'core.sf.reliablePortBusy':
+    'A porta {port}, que o Satisfactory sempre usa para suas mensagens, está ocupada. Quase certamente você já tem outro servidor de Satisfactory ligado: só pode haver um por vez, porque essa porta não pode ser mudada. Desligue o outro e tente de novo.',
+  'core.sf.exitedOnStart': 'O servidor fechou ao iniciar (código {code}).',
+  'core.sf.noAnswer': 'O servidor nunca respondeu. Confira o registro do console.',
+  'core.sf.passwordShort': 'A senha de administrador tem que ter pelo menos 4 caracteres.',
+  'core.sf.install.downloading': 'Baixando o Satisfactory do Steam (uns 15 GB na primeira vez)',
+  'core.sf.install.firstStart': 'Ligando o servidor pela primeira vez',
+  'core.sf.install.claiming': 'Dando nome e senha ao servidor',
+  'core.sf.install.creatingSession': 'Criando a partida {session}',
+  'core.sf.missingExe': 'Falta o executável do servidor. Reinstale-o em Configuração → Servidor.',
+  'core.sf.notResponding': 'O servidor não responde.',
+  'core.sf.noSession': 'O servidor está ligado, mas sem partida carregada.',
+  'core.sf.sessionNotLoaded': 'A partida não terminou de carregar.',
+  'core.sf.log.joined': '{player} entrou na partida',
+  'core.sf.log.directIp':
+    'Alguém tentou entrar com uma conexão direta por IP e o jogo recusou. É preciso adicionar o servidor pelo Satisfactory: Gerenciador de servidores → Adicionar servidor, com o endereço que o app dá.',
+  'core.sf.log.stopping': 'Desligando o servidor a pedido do app…',
+  'core.sf.log.apiReady': 'Painel do servidor pronto. Carregando a partida…',
+  'core.sf.log.sml': 'Carregador de mods SML {version} em funcionamento.',
+  'core.sf.log.modLoaded': 'Mod carregado: {mod} {version}',
+  'core.sf.diag.portTitle': 'A porta já está em uso',
+  'core.sf.diag.portDetail':
+    'Outro programa está usando essa porta, ou há outro servidor de Satisfactory ligado (só pode haver um: a porta 8888 das mensagens do jogo é sempre a mesma). Mude a porta em Configuração → Conexão ou desligue o outro servidor.',
+  'core.sf.diag.crashedTitle': 'O servidor falhou',
+  'core.sf.diag.crashedDetail':
+    'O jogo fechou por causa de um erro interno. Se acontecer de novo, tente reinstalá-lo em Configuração → Servidor: os arquivos são verificados sem baixar tudo de novo.',
+  'core.sf.diag.memoryTitle': 'O computador ficou sem memória',
+  'core.sf.diag.memoryDetail':
+    'O Satisfactory pede 8 GB livres, e 16 com partidas grandes ou mais de quatro jogadores. Feche outros programas (ou o jogo, se estiver aberto neste mesmo computador) e ligue-o de novo.',
+  'core.sf.diag.unknownTitle': 'O servidor fechou inesperadamente',
+  'core.sf.diag.unknownDetail':
+    'Código de saída {code}. Veja as últimas linhas do console para saber o que aconteceu.',
+  'core.sf.api.claimed': 'Este servidor já foi reivindicado: é preciso a senha de administrador.',
+  'core.sf.api.wrongPassword': 'Essa não é a senha de administrador deste servidor.',
+  'core.sf.api.noPermission': 'O app não tem permissões suficientes neste servidor.',
+  'core.sf.api.expired': 'A sessão com o servidor expirou. Ela vai entrar de novo sozinha.',
+  'core.sf.api.notClaimed': 'O servidor ainda não foi reivindicado.',
+  'core.sf.api.sessionRunning': 'Há uma partida em andamento no servidor.',
+  'core.sf.api.timeout': 'O servidor não respondeu a tempo.',
+  'core.sf.api.unreadable': 'O servidor respondeu algo que não dá para entender ({status}).',
+  'core.sf.ficsit.error': 'O ficsit.app respondeu com um erro ({status}).',
+  'core.sf.ficsit.empty': 'O ficsit.app não devolveu nada.',
+  'core.sf.ficsit.unreachable': 'Não foi possível consultar o ficsit.app: {message}',
+  'core.sf.ficsit.anonymous': 'anônimo',
+  'core.sf.ficsit.clientOnly':
+    'Só publica versão para o jogo, não para servidor: é um mod de cliente e cada jogador o instala no seu.',
+  'core.sf.ficsit.noVersion': 'O mod {mod} não tem nenhuma versão publicada que possa ser instalada.',
+  'core.sf.ficsit.noServerVersion':
+    '{mod} não publica versão para servidor dedicado: é um mod de cliente e cada jogador o instala no seu.',
+  'core.sf.ficsit.noDedicated': '{mod} não tem versão para servidor dedicado.',
+  'core.sf.log.sessionLoaded': 'Partida carregada.',
+}

@@ -24,6 +24,7 @@ import { isUdpPortInUse } from '../../net/network'
 import { queryInfo } from '../../net/a2s'
 import { steamRegistration } from '../../net/steamServers'
 import { WORLDS_DIR, writeConfig } from './config'
+import { t } from '@shared/i18n'
 
 /**
  * Enshrouded como juego del núcleo (fase 6 de la hoja de ruta multijuego).
@@ -68,8 +69,6 @@ const STOP_GRACE_MS = 90_000
 const STOP_RETRY_MS = 10_000
 
 /** Lo que sale en la consola cuando el servidor termina de guardar. */
-const SAVED_TEXT = 'Mundo guardado.'
-const SAVED_PATTERN = /Mundo guardado/
 
 /**
  * Cuánto se espera a que el servidor guarde.
@@ -119,9 +118,7 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
     const worldName = (options.worldName ?? '').trim() || name.trim()
 
     if (!validWorldName(worldName)) {
-      throw new Error(
-        'El nombre del mundo solo puede llevar letras, números, espacios, puntos y guiones.'
-      )
+      throw new Error(t('core.en.worldNameChars'))
     }
 
     // Las dos reglas de los roles las trata el servidor como error interno
@@ -153,10 +150,10 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
   },
 
   async install(manifest, onProgress) {
-    onProgress('steamcmd', null, 'Preparando SteamCMD')
+    onProgress('steamcmd', null, t('core.steamcmd.preparingShort'))
     await ensureSteamCmd((detail) => onProgress('steamcmd', null, detail))
 
-    onProgress('download', null, 'Descargando Enshrouded de Steam (unos 8,8 GB la primera vez)')
+    onProgress('download', null, t('core.en.install.downloading'))
     const result = await appUpdate({
       appId: ENSHROUDED_APP_ID,
       installDir: serverDir(manifest.id),
@@ -164,7 +161,7 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
       onProgress: (progress, label) => {
         const gb = (bytes: number): string => (bytes / 1024 ** 3).toFixed(1)
         const detail =
-          progress.total > 0 ? `${label} · ${gb(progress.done)} de ${gb(progress.total)} GB` : label
+          progress.total > 0 ? t('core.steamcmd.progress', { label, done: gb(progress.done), total: gb(progress.total) }) : label
         onProgress('download', progress.fraction, detail)
       }
     })
@@ -174,7 +171,7 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
     // contraseñas distintas y el puerto 15637.
     await writeConfig(manifest)
 
-    onProgress('done', 1, 'Servidor listo')
+    onProgress('done', 1, t('core.install.done'))
     return { buildId: result.buildId ?? undefined, branch: result.branch }
   },
 
@@ -203,9 +200,7 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
   async launch(manifest) {
     const command = executablePath(manifest.id)
     if (!(await exists(command))) {
-      throw new Error(
-        'Falta el ejecutable del servidor. Reinstálalo desde Configuración → Servidor.'
-      )
+      throw new Error(t('core.en.missingExe'))
     }
 
     // Toda la configuración va en el JSON, y el servidor lo reescribe: hay que
@@ -304,7 +299,7 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
    */
   async holdSaves(manifest, supervisor) {
     if (!supervisor.isRunning) return true
-    await supervisor.waitForLog(SAVED_PATTERN, SAVE_WAIT_MS)
+    await supervisor.waitForSave(SAVE_WAIT_MS)
     return waitUntilQuiet(worldDirFor(manifest.id, manifest.data.worldName))
   },
 
@@ -332,9 +327,7 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
       if (await isUdpPortInUse(manifest.port)) {
         return {
           ok: false,
-          error:
-            'El servidor tiene su puerto abierto pero todavía no contesta. Suele ser que aún está ' +
-            'cargando el mundo.'
+          error: t('core.en.portOpenSilent')
         }
       }
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
@@ -353,10 +346,7 @@ export const enshroudedAdapter: GameAdapter<EnshroudedManifest, EnshroudedCreate
     if (!registration.registered) {
       return {
         reachable: false,
-        error:
-          'Steam no tiene registrado ningún servidor de Enshrouded en tu dirección. Si acabas de ' +
-          'arrancarlo, dale un minuto: el alta la hace el servidor hacia fuera y tarda un poco. La ' +
-          'prueba de verdad es que entre alguien de otra red.'
+        error: t('core.en.notListed')
       }
     }
     return { reachable: true }
@@ -399,7 +389,7 @@ export function parseLine(raw: string): ParsedEvent {
   // Listo de verdad: el mundo está cargado y el servidor acepta jugadores.
   // Medido: llega a los 2-4 s del arranque.
   if (/finished transition from 'Lobby' to 'Host_Online'/.test(clean)) {
-    return { level: 'info', text: 'Mundo cargado. El servidor ya acepta jugadores.', ready: true }
+    return { level: 'info', text: t('core.en.log.ready'), ready: true }
   }
 
   // El preajuste que ha aplicado de verdad. Es LA línea de este juego: si el
@@ -408,20 +398,20 @@ export function parseLine(raw: string): ParsedEvent {
   if (ajustes) {
     return {
       level: 'info',
-      text: `Dificultad en uso: ${ajustes[1]}.`
+      text: t('core.en.log.difficulty', { preset: ajustes[1] })
     }
   }
 
   if (/\[server\] Start Saving/.test(clean)) {
-    return { level: 'info', text: 'Guardando el mundo…' }
+    return { level: 'info', text: t('core.en.log.saving') }
   }
 
   if (/\[server\] Saved/.test(clean)) {
-    return { level: 'info', text: SAVED_TEXT, saved: true }
+    return { level: 'info', text: t('core.en.log.saved'), saved: true }
   }
 
   if (/Trigger gameflow shutdown, exit: Ctrl_Break/.test(clean)) {
-    return { level: 'info', text: 'Cerrando el servidor y guardando el mundo…' }
+    return { level: 'info', text: t('core.en.log.stopping') }
   }
 
   // Quién entra y quién sale. ⚠ Estas dos no están grabadas contra jugadores
@@ -429,31 +419,29 @@ export function parseLine(raw: string): ParsedEvent {
   // tienen en el ejecutable, y **no deciden nada**, porque cuánta gente hay se
   // le pregunta al servidor por la consulta de Steam (`poll`).
   const entra = /\[online\] Added peer (\S+)/.exec(clean)
-  if (entra) return { level: 'info', text: 'Alguien ha entrado en el servidor.' }
+  if (entra) return { level: 'info', text: t('core.en.log.joined') }
 
   const sale = /\[online\] Removed peer (\S+)/.exec(clean)
-  if (sale) return { level: 'info', text: 'Alguien ha salido del servidor.' }
+  if (sale) return { level: 'info', text: t('core.en.log.left') }
 
   // ⚠ Se enseña, pero **no se apunta como jugador** (`playerJoined`): quién
   // está dentro se le pregunta al servidor por su consulta de Steam, que da el
   // número exacto. Mezclar las dos fuentes daría una lista que se queda mal en
   // cuanto se pierde una línea, que es justo lo que se evitó en Zomboid.
   const permisos = /\[server\] Player '(.+?)' logged in with Permissions/.exec(clean)
-  if (permisos) return { level: 'info', text: `${permisos[1]} ha entrado.` }
+  if (permisos) return { level: 'info', text: t('core.log.joined', { player: permisos[1] }) }
 
   if (/Rejecting peer .* with mismatching build version/.test(clean)) {
     return {
       level: 'warn',
-      text:
-        'Alguien ha intentado entrar con una versión del juego distinta a la del servidor. Tiene ' +
-        'que actualizar Enshrouded en Steam, o hay que actualizar el servidor.'
+      text: t('core.en.log.versionMismatch')
     }
   }
 
   if (/Couldn't add peer, maximal peer count attained/.test(clean)) {
     return {
       level: 'warn',
-      text: 'El servidor está lleno: alguien ha intentado entrar y no cabía.'
+      text: t('core.en.log.full')
     }
   }
 
@@ -464,9 +452,7 @@ export function parseLine(raw: string): ParsedEvent {
   if (/Lost connection to Steam|Server lost connection to Steam/.test(clean)) {
     return {
       level: 'warn',
-      text:
-        'El servidor ha perdido la conexión con Steam. Mientras no vuelva, nadie de fuera lo ' +
-        'encontrará en la lista del juego.'
+      text: t('core.en.log.steamLost')
     }
   }
 
@@ -482,13 +468,13 @@ export function parseLine(raw: string): ParsedEvent {
 /** Lo que dice Shroudtopia, traducido. Es lo único que cuenta de los mods. */
 function parseLoaderLine(level: string, text: string): ParsedEvent {
   const registrado = /^Registered mod: (.+)$/.exec(text)
-  if (registrado) return { level: 'info', text: `Mod encontrado: ${registrado[1]}` }
+  if (registrado) return { level: 'info', text: t('core.en.log.modFound', { mod: registrado[1] }) }
 
   const cargado = /^Loading mod: (.+)$/.exec(text)
-  if (cargado) return { level: 'info', text: `Cargando el mod ${cargado[1]}…` }
+  if (cargado) return { level: 'info', text: t('core.en.log.modLoading', { mod: cargado[1] }) }
 
   const activo = /^Activating: (.+)$/.exec(text)
-  if (activo) return { level: 'info', text: `Mod ${activo[1]} en marcha.` }
+  if (activo) return { level: 'info', text: t('core.en.log.modActive', { mod: activo[1] }) }
 
   // El fallo típico de este cargador: se engancha a direcciones de memoria del
   // juego, así que una actualización de Enshrouded puede dejar un mod a medias
@@ -497,14 +483,12 @@ function parseLoaderLine(level: string, text: string): ParsedEvent {
   if (noEncaja) {
     return {
       level: 'warn',
-      text:
-        `El mod ${noEncaja[1]} no encaja con esta versión de Enshrouded y parte de lo que hace no ` +
-        'va a funcionar. Busca si su autor ha publicado una versión nueva.'
+      text: t('core.en.log.modMismatch', { mod: noEncaja[1] })
     }
   }
 
   if (/^Configuration loaded/.test(text)) {
-    return { level: 'info', text: 'Cargador de mods Shroudtopia en marcha.' }
+    return { level: 'info', text: t('core.en.log.loader') }
   }
 
   // El resto del cargador es detalle interno (hilos, retardos, direcciones).
@@ -519,21 +503,16 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (code === 3221225786) {
     return {
       code: 'stopped-while-starting',
-      title: 'Se paró mientras arrancaba',
-      detail:
-        'La orden de cierre llegó antes de que el servidor terminara de cargar el mundo, así que ' +
-        'no le dio tiempo a guardar. Si acababas de arrancarlo no se pierde nada; si llevaba rato ' +
-        'jugándose, restaura la última copia de seguridad.'
+      title: t('core.en.diag.earlyStopTitle'),
+      detail: t('core.en.diag.earlyStopDetail')
     }
   }
 
   if (/Failed to bind|Address already in use|socket.*in use/i.test(recent)) {
     return {
       code: 'port-in-use',
-      title: 'El puerto ya está ocupado',
-      detail:
-        'Otro programa está usando el puerto del servidor. Cambia el puerto en Configuración → ' +
-        'Conexión o cierra lo que lo esté usando.',
+      title: t('core.en.diag.portTitle'),
+      detail: t('core.en.diag.portDetail'),
       action: { kind: 'change-port' }
     }
   }
@@ -541,37 +520,31 @@ export function diagnoseExit(code: number | null, recentLines: string[]): Diagno
   if (/VCRUNTIME|MSVCP|api-ms-win/i.test(recent)) {
     return {
       code: 'missing-vcredist',
-      title: 'Falta un componente de Windows',
-      detail:
-        'Enshrouded necesita Visual C++ Redistributable de Microsoft, y no está instalado. Se ' +
-        'descarga gratis de la web de Microsoft; después, vuelve a arrancar el servidor.'
+      title: t('core.en.diag.vcredistTitle'),
+      detail: t('core.en.diag.vcredistDetail')
     }
   }
 
   if (/out of memory|Failed to allocate|bad_alloc/i.test(recent)) {
     return {
       code: 'out-of-memory',
-      title: 'El equipo se ha quedado sin memoria',
-      detail:
-        'Enshrouded pide bastante: 6 GB libres como mínimo y 12 para ir cómodo. Cierra lo que ' +
-        'puedas —incluidos otros servidores— y vuelve a arrancarlo.'
+      title: t('core.en.diag.memoryTitle'),
+      detail: t('core.en.diag.memoryDetail')
     }
   }
 
   if (/Failed to connected to Steam|Server failed to connected to Steam/i.test(recent)) {
     return {
       code: 'steam-unreachable',
-      title: 'No ha podido conectar con Steam',
-      detail:
-        'El servidor de Enshrouded necesita hablar con Steam para dejarse encontrar. Comprueba la ' +
-        'conexión a internet y que el cortafuegos no lo esté bloqueando.'
+      title: t('core.en.diag.steamTitle'),
+      detail: t('core.en.diag.steamDetail')
     }
   }
 
   return {
     code: 'unknown-exit',
-    title: 'El servidor se cerró inesperadamente',
-    detail: `Código de salida ${code}. Mira las últimas líneas de la consola para ver qué pasó.`
+    title: t('core.en.diag.unknownTitle'),
+    detail: t('core.en.diag.unknownDetail', { code: String(code) })
   }
 }
 
